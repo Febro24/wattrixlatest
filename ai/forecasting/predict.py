@@ -1,0 +1,279 @@
+"""
+Prediction script for energy forecasting.
+
+This script loads a trained model and makes predictions on new data.
+"""
+import os
+import sys
+import argparse
+import logging
+import numpy as np
+import pandas as pd
+from pathlib import Path
+from typing import Tuple, Optional
+import json
+import pickle
+
+# Add parent directory to path for imports
+sys.path.append(str(Path(__file__).parent.parent))
+
+from models.energy_forecast_model import EnergyForecastModel, SimpleRegressionModel
+from utils.data_processor import EnergyDataProcessor
+
+# Configure logging
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+)
+logger = logging.getLogger(__name__)
+
+
+class EnergyForecaster:
+    """
+    High-level interface for energy forecasting.
+    
+    Handles model loading, data preprocessing, and prediction.
+    """
+    
+    def __init__(self, model_dir: str):
+        """
+        Initialize forecaster with trained model.
+        
+        Args:
+            model_dir: Directory containing saved model and processor
+        """
+        self.model_dir = model_dir
+        self.model = None
+        self.processor = None
+        self.feature_columns = None
+        self.model_type = None
+        
+        # Load model and processor
+        self._load_model()
+        self._load_processor()
+        self._load_feature_info()
+    
+    def _load_model(self):
+        """Load trained model."""
+        # Check for LSTM model
+        lstm_model_path = os.path.join(self.model_dir, 'best_model.h5')
+        final_model_path = os.path.join(self.model_dir, 'final_model.h5')
+        
+        if os.path.exists(lstm_model_path) or os.path.exists(final_model_path):
+            from tensorflow import keras
+            
+            self.model_type = 'lstm'
+            model_path = lstm_model_path if os.path.exists(lstm_model_path) else final_model_path
+            
+            logger.info(f"Loading LSTM model from {model_path}")
+            
+            # Load model
+            keras_model = keras.models.load_model(model_path)
+            
+            # Create wrapper
+            self.model = EnergyForecastModel()
+            self.model.model = keras_model
+            
+        # Check for regression model
+        elif os.path.exists(os.path.join(self.model_dir, 'regression_model.pkl')):
+            self.model_type = 'regression'
+            model_path = os.path.join(self.model_dir, 'regression_model.pkl')
+            
+            logger.info(f"Loading regression model from {model_path}")
+            
+            with open(model_path, 'rb') as f:
+                self.model = pickle.load(f)
+        
+        else:
+            raise FileNotFoundError(f"No model found in {self.model_dir}")
+    
+    def _load_processor(self):
+        """Load data processor."""
+        processor_path = os.path.join(self.model_dir, 'data_processor.pkl')
+        
+        if not os.path.exists(processor_path):
+            raise FileNotFoundError(f"Processor not found at {processor_path}")
+        
+        logger.info(f"Loading data processor from {processor_path}")
+        
+        with open(processor_path, 'rb') as f:
+            self.processor = pickle.load(f)
+    
+    def _load_feature_info(self):
+        """Load feature column information."""
+        feature_info_path = os.path.join(self.model_dir, 'feature_columns.json')
+        
+        if os.path.exists(feature_info_path):
+            with open(feature_info_path, 'r') as f:
+                self.feature_columns = json.load(f)
+        else:
+            logger.warning("Feature columns file not found. Will infer from data.")
+    
+    def predict(
+        self,
+        data: pd.DataFrame,
+        forecast_hours: int = 24
+    ) -> Tuple[np.ndarray, np.ndarray]:
+        """
+        Predict energy generation and consumption.
+        
+        Args:
+            data: DataFrame with historical data (must include timestamp)
+            forecast_hours: Number of hours to forecast ahead
+            
+        Returns:
+            Tuple of (generation_predictions, consumption_predictions)
+            Each array has shape (forecast_hours,)
+        """
+        logger.info(f"Making predictions for {forecast_hours} hours ahead")
+        
+        # Process data
+        df_features = self.processor.create_features(data)
+        feature_df, _ = self.processor.prepare_features(
+            df_features, 
+            feature_columns=self.feature_columns
+        )
+        
+        # Scale features
+        X = self.processor.transform(feature_df.values)
+        
+        # Get last sequence for prediction
+        sequence_length = self.processor.sequence_length
+        
+        if len(X) < sequence_length:
+            raise ValueError(
+                f"Not enough data. Need at least {sequence_length} samples, got {len(X)}"
+            )
+        
+        # For now, predict one step ahead (can be extended for multi-step)
+        # Get last sequence
+        last_sequence = X[-sequence_length:].reshape(1, sequence_length, -1)
+        
+        if self.model_type == 'lstm':
+            # Predict
+            prediction = self.model.model.predict(last_sequence, verbose=0)
+            
+            # Extract generation and consumption
+            gen_pred = prediction[0, 0]
+            cons_pred = prediction[0, 1]
+            
+        else:  # regression
+            # Flatten sequence
+            last_sequence_flat = last_sequence.reshape(1, -1)
+            
+            # Predict
+            gen_pred, cons_pred = self.model.predict(last_sequence_flat)
+            gen_pred = gen_pred[0]
+            cons_pred = cons_pred[0]
+        
+        logger.info(f"Predicted generation: {gen_pred:.4f} kWh")
+        logger.info(f"Predicted consumption: {cons_pred:.4f} kWh")
+        
+        # For multi-step prediction, we would need to iterate and use previous predictions
+        # For simplicity, returning single-step predictions
+        # In production, implement recursive forecasting or use seq2seq architecture
+        
+        return np.array([gen_pred]), np.array([cons_pred])
+    
+    def predict_batch(
+        self,
+        data: pd.DataFrame,
+        start_index: Optional[int] = None,
+        end_index: Optional[int] = None
+    ) -> Tuple[np.ndarray, np.ndarray]:
+        """
+        Predict on a batch of sequences.
+        
+        Args:
+            data: DataFrame with historical data
+            start_index: Start index for prediction (None = from beginning)
+            end_index: End index for prediction (None = to end)
+            
+        Returns:
+            Tuple of (generation_predictions, consumption_predictions)
+        """
+        # Process data
+        df_features = self.processor.create_features(data)
+        feature_df, _ = self.processor.prepare_features(
+            df_features,
+            feature_columns=self.feature_columns
+        )
+        
+        # Scale features
+        X = self.processor.transform(feature_df.values)
+        
+        # Create sequences
+        X_seq, _ = self.processor.create_sequences(X)
+        
+        # Slice if specified
+        if start_index is not None or end_index is not None:
+            X_seq = X_seq[start_index:end_index]
+        
+        # Predict
+        if self.model_type == 'lstm':
+            predictions = self.model.model.predict(X_seq, verbose=0)
+            gen_pred = predictions[:, 0]
+            cons_pred = predictions[:, 1]
+        else:
+            X_seq_flat = X_seq.reshape(X_seq.shape[0], -1)
+            gen_pred, cons_pred = self.model.predict(X_seq_flat)
+        
+        return gen_pred, cons_pred
+
+
+def main():
+    """Main prediction function."""
+    parser = argparse.ArgumentParser(description='Predict energy generation and consumption')
+    parser.add_argument('--model-dir', type=str, required=True,
+                       help='Directory containing trained model')
+    parser.add_argument('--data', type=str, required=True,
+                       help='Path to input data CSV file')
+    parser.add_argument('--output', type=str, default='predictions.csv',
+                       help='Path to save predictions')
+    parser.add_argument('--forecast-hours', type=int, default=24,
+                       help='Number of hours to forecast')
+    
+    args = parser.parse_args()
+    
+    # Load data
+    logger.info(f"Loading data from {args.data}")
+    df = pd.read_csv(args.data)
+    df['timestamp'] = pd.to_datetime(df['timestamp'])
+    
+    # Initialize forecaster
+    logger.info(f"Loading model from {args.model_dir}")
+    forecaster = EnergyForecaster(args.model_dir)
+    
+    # Make predictions
+    gen_pred, cons_pred = forecaster.predict(df, forecast_hours=args.forecast_hours)
+    
+    # Create output DataFrame
+    # For multi-step prediction, generate future timestamps
+    last_timestamp = df['timestamp'].iloc[-1]
+    future_timestamps = pd.date_range(
+        start=last_timestamp + pd.Timedelta(hours=1),
+        periods=len(gen_pred),
+        freq='H'
+    )
+    
+    predictions_df = pd.DataFrame({
+        'timestamp': future_timestamps,
+        'predicted_generation': gen_pred,
+        'predicted_consumption': cons_pred,
+        'predicted_surplus': gen_pred - cons_pred
+    })
+    
+    # Save predictions
+    predictions_df.to_csv(args.output, index=False)
+    logger.info(f"Predictions saved to {args.output}")
+    
+    # Print summary
+    print("\nPrediction Summary:")
+    print(f"  Generation: {gen_pred.mean():.4f} kWh (mean)")
+    print(f"  Consumption: {cons_pred.mean():.4f} kWh (mean)")
+    print(f"  Surplus: {(gen_pred - cons_pred).mean():.4f} kWh (mean)")
+
+
+if __name__ == '__main__':
+    main()
+

@@ -1,0 +1,16 @@
+# Core dependencies
+numpy==1.24.3
+pandas==2.0.3
+
+# Date/time handling
+python-dateutil==2.8.2
+
+# JSON handling (built-in, but included for completeness)
+# No external JSON library needed
+
+# Optional: For visualization
+matplotlib==3.7.2
+
+# Optional: For configuration files
+pyyaml==6.0
+
