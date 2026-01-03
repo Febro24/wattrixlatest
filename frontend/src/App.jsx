@@ -1,0 +1,30 @@
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom'
+import Dashboard from './pages/Dashboard'
+import Login from './pages/Login'
+import { authAPI } from './services/api'
+
+function PrivateRoute({ children }) {
+  const isAuthenticated = authAPI.isAuthenticated()
+  return isAuthenticated ? children : <Navigate to="/login" replace />
+}
+
+function App() {
+  return (
+    <Router>
+      <Routes>
+        <Route path="/login" element={<Login />} />
+        <Route
+          path="/"
+          element={
+            <PrivateRoute>
+              <Dashboard />
+            </PrivateRoute>
+          }
+        />
+      </Routes>
+    </Router>
+  )
+}
+
+export default App
+
