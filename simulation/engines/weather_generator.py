@@ -5,7 +5,7 @@ Generates realistic weather patterns including solar radiation, temperature, and
 """
 import numpy as np
 from datetime import datetime, timedelta
-from typing import Dict, List
+from typing import Dict, List, Optional
 import logging
 
 logger = logging.getLogger(__name__)
