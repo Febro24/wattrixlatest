@@ -33,6 +33,10 @@ class Prosumer(models.Model):
         max_digits=15, decimal_places=3, default=0,
         validators=[MinValueValidator(0)]
     )
+    energy_balance = models.DecimalField(
+        max_digits=15, decimal_places=3, default=0,
+        help_text="Current energy balance (received from trades) in kWh"
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -95,7 +99,7 @@ class EnergyListing(models.Model):
         help_text="Available energy amount in kWh"
     )
     price_per_kwh = models.DecimalField(
-        max_digits=15, decimal_places=0,
+        max_digits=20, decimal_places=0,
         validators=[MinValueValidator(1)],
         help_text="Price per kWh in wei"
     )
@@ -130,12 +134,12 @@ class Transaction(models.Model):
         help_text="Energy amount traded in kWh"
     )
     total_price = models.DecimalField(
-        max_digits=20, decimal_places=0,
+        max_digits=25, decimal_places=0,
         validators=[MinValueValidator(0)],
         help_text="Total price in wei"
     )
     price_per_kwh = models.DecimalField(
-        max_digits=15, decimal_places=0,
+        max_digits=20, decimal_places=0,
         validators=[MinValueValidator(1)],
         help_text="Price per kWh in wei"
     )

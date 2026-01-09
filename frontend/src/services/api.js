@@ -54,6 +54,19 @@ export const authAPI = {
     return response.data
   },
 
+  signup: async (username, email, password, houseAddress) => {
+    const response = await api.post(API_ENDPOINTS.AUTH_SIGNUP, {
+      username,
+      email,
+      password,
+      house_address: houseAddress,
+    })
+    if (response.data.token) {
+      localStorage.setItem('auth_token', response.data.token)
+    }
+    return response.data
+  },
+
   logout: () => {
     localStorage.removeItem('auth_token')
   },
@@ -72,6 +85,11 @@ export const prosumerAPI = {
     return response.data
   },
 
+  getCurrent: async () => {
+    const response = await api.get(API_ENDPOINTS.PROSUMER_CURRENT)
+    return response.data
+  },
+
   getById: async (id) => {
     const response = await api.get(`${API_ENDPOINTS.PROSUMERS}${id}/`)
     return response.data
@@ -79,6 +97,13 @@ export const prosumerAPI = {
 
   getStats: async (id) => {
     const response = await api.get(API_ENDPOINTS.PROSUMER_STATS(id))
+    return response.data
+  },
+
+  getForecast: async (id, hours = 24) => {
+    const response = await api.get(API_ENDPOINTS.PROSUMER_FORECAST(id), {
+      params: { hours },
+    })
     return response.data
   },
 }
@@ -139,6 +164,32 @@ export const transactionsAPI = {
 
   getById: async (id) => {
     const response = await api.get(`${API_ENDPOINTS.TRANSACTIONS}${id}/`)
+    return response.data
+  },
+}
+
+/**
+ * Energy Request API
+ */
+export const energyRequestAPI = {
+  request: async (buyerId, requiredUnits, maxPricePerKwh) => {
+    const response = await api.post(API_ENDPOINTS.ENERGY_REQUEST, {
+      buyer_id: buyerId,
+      required_units: requiredUnits,
+      max_price_per_kwh: maxPricePerKwh,
+    })
+    return response.data
+  },
+
+  getEligibleSellers: async (requiredUnits, maxPricePerKwh, excludeProsumerId = null) => {
+    const params = {
+      required_units: requiredUnits,
+      max_price_per_kwh: maxPricePerKwh,
+    }
+    if (excludeProsumerId) {
+      params.exclude_prosumer_id = excludeProsumerId
+    }
+    const response = await api.get(API_ENDPOINTS.ENERGY_REQUEST, { params })
     return response.data
   },
 }

@@ -1,15 +1,24 @@
 """
-Service for integrating AI forecasting with trading logic.
+Service for AI-based energy forecasting.
 
-Generates energy predictions and provides trading recommendations.
+Integrates with the AI module to predict future energy generation and consumption.
 """
 import logging
+import os
 import sys
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Dict, Optional, Tuple
 from datetime import datetime, timedelta
-from django.utils import timezone
+import pandas as pd
+import numpy as np
 
+# Add AI module to path
+AI_MODULE_PATH = Path(__file__).resolve().parent.parent.parent / 'ai'
+if str(AI_MODULE_PATH) not in sys.path:
+    sys.path.insert(0, str(AI_MODULE_PATH))
+
+from django.db.models import Q
+from django.utils import timezone
 from backend.apps.energy_trading.models import Prosumer, EnergyData
 
 logger = logging.getLogger(__name__)
@@ -17,7 +26,7 @@ logger = logging.getLogger(__name__)
 
 class ForecastService:
     """
-    Service for generating forecasts and trading recommendations.
+    Service for energy forecasting using AI models.
     """
     
     def __init__(self, model_dir: Optional[str] = None):
@@ -25,39 +34,37 @@ class ForecastService:
         Initialize forecast service.
         
         Args:
-            model_dir: Directory containing trained AI model
+            model_dir: Directory containing trained model (default: ai/models/)
         """
+        if model_dir is None:
+            model_dir = str(AI_MODULE_PATH / 'models')
+        
         self.model_dir = model_dir
         self.forecaster = None
-        self._load_model()
+        self._load_forecaster()
     
-    def _load_model(self):
-        """Load AI forecasting model."""
-        if not self.model_dir:
-            logger.warning("No model directory provided, forecasts will use simple heuristics")
-            return
-        
+    def _load_forecaster(self):
+        """Load AI forecaster if model exists."""
         try:
-            # Add AI module to path
-            ai_path = Path(__file__).parent.parent.parent / 'ai'
-            if ai_path.exists():
-                sys.path.insert(0, str(ai_path))
-            
             from forecasting.predict import EnergyForecaster
             
-            self.forecaster = EnergyForecaster(self.model_dir)
-            logger.info(f"AI forecasting model loaded from {self.model_dir}")
+            if os.path.exists(self.model_dir):
+                self.forecaster = EnergyForecaster(self.model_dir)
+                logger.info(f"AI forecaster loaded from {self.model_dir}")
+            else:
+                logger.warning(f"Model directory not found: {self.model_dir}. Using simple forecast.")
+                self.forecaster = None
         except Exception as e:
-            logger.error(f"Failed to load AI model: {e}. Using heuristic forecasts.")
+            logger.warning(f"Failed to load AI forecaster: {e}. Using simple forecast.")
             self.forecaster = None
     
-    def generate_forecast(
+    def forecast_prosumer(
         self,
         prosumer_id: int,
         forecast_hours: int = 24
     ) -> Dict:
         """
-        Generate energy forecast for a prosumer.
+        Forecast energy generation and consumption for a prosumer.
         
         Args:
             prosumer_id: ID of the prosumer
@@ -67,141 +74,157 @@ class ForecastService:
             Dictionary with forecast data
         """
         try:
-            prosumer = Prosumer.objects.get(id=prosumer_id)
+            prosumer = Prosumer.objects.get(id=prosumer_id, is_active=True)
         except Prosumer.DoesNotExist:
-            raise ValueError(f"Prosumer {prosumer_id} not found")
+            return {
+                'error': f'Prosumer {prosumer_id} not found',
+                'forecast': None
+            }
         
-        # Get historical data
-        historical_data = self._get_historical_data(prosumer_id, days=30)
+        # Get historical data (last 7 days minimum, prefer 30 days)
+        end_date = timezone.now()
+        start_date = end_date - timedelta(days=30)
         
-        if len(historical_data) < 24:
-            logger.warning(f"Insufficient data for prosumer {prosumer_id}, using simple forecast")
-            return self._simple_forecast(prosumer, forecast_hours)
+        energy_data = EnergyData.objects.filter(
+            prosumer=prosumer,
+            timestamp__gte=start_date,
+            timestamp__lte=end_date
+        ).order_by('timestamp')
         
-        # Use AI model if available
+        if energy_data.count() < 24:  # Need at least 24 hours of data
+            # Use simple forecast based on recent averages
+            return self._simple_forecast(prosumer, energy_data, forecast_hours)
+        
+        # Convert to DataFrame for AI model
+        df_data = []
+        for ed in energy_data:
+            df_data.append({
+                'timestamp': ed.timestamp,
+                'energy_generated': float(ed.energy_generated),
+                'energy_consumed': float(ed.energy_consumed),
+                'energy_surplus': float(ed.energy_surplus),
+            })
+        
+        df = pd.DataFrame(df_data)
+        df['timestamp'] = pd.to_datetime(df['timestamp'])
+        
+        # Use AI forecaster if available
         if self.forecaster:
             try:
-                import pandas as pd
+                gen_pred, cons_pred = self.forecaster.predict(df, forecast_hours=forecast_hours)
                 
-                # Prepare data for AI model
-                df = pd.DataFrame(historical_data)
-                df['timestamp'] = pd.to_datetime(df['timestamp'])
+                # Generate future timestamps
+                last_timestamp = df['timestamp'].iloc[-1]
+                future_timestamps = pd.date_range(
+                    start=last_timestamp + pd.Timedelta(hours=1),
+                    periods=len(gen_pred),
+                    freq='H'
+                )
                 
-                # Generate forecast
-                gen_pred, cons_pred = self.forecaster.predict(df, forecast_hours)
+                forecast_data = {
+                    'timestamp': [ts.isoformat() for ts in future_timestamps],
+                    'predicted_generation': gen_pred.tolist() if isinstance(gen_pred, np.ndarray) else [float(gen_pred)],
+                    'predicted_consumption': cons_pred.tolist() if isinstance(cons_pred, np.ndarray) else [float(cons_pred)],
+                }
+                
+                # Calculate predicted surplus
+                forecast_data['predicted_surplus'] = [
+                    g - c for g, c in zip(
+                        forecast_data['predicted_generation'],
+                        forecast_data['predicted_consumption']
+                    )
+                ]
                 
                 return {
                     'prosumer_id': prosumer_id,
                     'forecast_hours': forecast_hours,
-                    'generation_forecast': gen_pred.tolist(),
-                    'consumption_forecast': cons_pred.tolist(),
-                    'method': 'ai_model',
-                    'generated_at': timezone.now().isoformat(),
+                    'forecast_type': 'ai_model',
+                    'forecast': forecast_data,
+                    'summary': {
+                        'avg_generation': float(np.mean(gen_pred)) if isinstance(gen_pred, np.ndarray) else float(gen_pred),
+                        'avg_consumption': float(np.mean(cons_pred)) if isinstance(cons_pred, np.ndarray) else float(cons_pred),
+                        'avg_surplus': float(np.mean(forecast_data['predicted_surplus'])),
+                    }
                 }
             except Exception as e:
-                logger.error(f"AI forecast failed: {e}, falling back to simple forecast")
-                return self._simple_forecast(prosumer, forecast_hours)
+                logger.error(f"AI forecast failed: {e}", exc_info=True)
+                # Fall back to simple forecast
+                return self._simple_forecast(prosumer, energy_data, forecast_hours)
         else:
-            return self._simple_forecast(prosumer, forecast_hours)
+            # Use simple forecast
+            return self._simple_forecast(prosumer, energy_data, forecast_hours)
     
-    def _get_historical_data(self, prosumer_id: int, days: int = 30) -> List[Dict]:
-        """Get historical energy data for forecasting."""
-        end_date = timezone.now()
-        start_date = end_date - timedelta(days=days)
-        
-        data = EnergyData.objects.filter(
-            prosumer_id=prosumer_id,
-            timestamp__gte=start_date,
-            timestamp__lte=end_date
-        ).order_by('timestamp').values('timestamp', 'energy_generated', 'energy_consumed')
-        
-        return list(data)
-    
-    def _simple_forecast(self, prosumer: Prosumer, forecast_hours: int) -> Dict:
+    def _simple_forecast(
+        self,
+        prosumer: Prosumer,
+        energy_data,
+        forecast_hours: int
+    ) -> Dict:
         """
-        Simple heuristic-based forecast (fallback).
+        Simple forecast based on recent averages and trends.
         
-        Uses average of recent data with time-of-day patterns.
+        This is a fallback when AI model is not available or fails.
         """
-        # Get recent averages
-        recent_data = EnergyData.objects.filter(
-            prosumer=prosumer,
-            timestamp__gte=timezone.now() - timedelta(days=7)
-        ).order_by('-timestamp')[:168]  # Last week
+        if energy_data.count() == 0:
+            # No data - return zero forecast
+            future_timestamps = [
+                (timezone.now() + timedelta(hours=i)).isoformat()
+                for i in range(1, forecast_hours + 1)
+            ]
+            return {
+                'prosumer_id': prosumer.id,
+                'forecast_hours': forecast_hours,
+                'forecast_type': 'simple_average',
+                'forecast': {
+                    'timestamp': future_timestamps,
+                    'predicted_generation': [0.0] * forecast_hours,
+                    'predicted_consumption': [0.0] * forecast_hours,
+                    'predicted_surplus': [0.0] * forecast_hours,
+                },
+                'summary': {
+                    'avg_generation': 0.0,
+                    'avg_consumption': 0.0,
+                    'avg_surplus': 0.0,
+                }
+            }
         
-        if not recent_data.exists():
-            # Default values if no data
-            avg_gen = 0.0
-            avg_cons = 1.0
-        else:
-            avg_gen = sum(d.energy_generated for d in recent_data) / len(recent_data)
-            avg_cons = sum(d.energy_consumed for d in recent_data) / len(recent_data)
+        # Get recent averages (last 7 days or all available)
+        recent_data = energy_data.order_by('-timestamp')[:168]  # Last 7 days (24*7)
         
-        # Simple forecast: use averages (can be improved with time-of-day patterns)
-        gen_forecast = [avg_gen] * forecast_hours
-        cons_forecast = [avg_cons] * forecast_hours
+        avg_gen = sum(float(ed.energy_generated) for ed in recent_data) / len(recent_data)
+        avg_cons = sum(float(ed.energy_consumed) for ed in recent_data) / len(recent_data)
+        avg_surplus = avg_gen - avg_cons
+        
+        # Generate forecast (constant for simplicity, could add time-of-day patterns)
+        future_timestamps = [
+            (timezone.now() + timedelta(hours=i)).isoformat()
+            for i in range(1, forecast_hours + 1)
+        ]
         
         return {
             'prosumer_id': prosumer.id,
             'forecast_hours': forecast_hours,
-            'generation_forecast': gen_forecast,
-            'consumption_forecast': cons_forecast,
-            'method': 'heuristic',
-            'generated_at': timezone.now().isoformat(),
+            'forecast_type': 'simple_average',
+            'forecast': {
+                'timestamp': future_timestamps,
+                'predicted_generation': [avg_gen] * forecast_hours,
+                'predicted_consumption': [avg_cons] * forecast_hours,
+                'predicted_surplus': [avg_surplus] * forecast_hours,
+            },
+            'summary': {
+                'avg_generation': avg_gen,
+                'avg_consumption': avg_cons,
+                'avg_surplus': avg_surplus,
+            }
         }
-    
-    def generate_trading_recommendations(
-        self,
-        prosumer_id: int,
-        forecast: Optional[Dict] = None
-    ) -> Dict:
-        """
-        Generate trading recommendations based on forecast.
-        
-        Args:
-            prosumer_id: ID of the prosumer
-            forecast: Optional forecast data (generates if not provided)
-            
-        Returns:
-            Dictionary with trading recommendations
-        """
-        if forecast is None:
-            forecast = self.generate_forecast(prosumer_id, forecast_hours=24)
-        
-        gen_forecast = forecast['generation_forecast']
-        cons_forecast = forecast['consumption_forecast']
-        
-        # Calculate expected surplus/deficit
-        net_energy = [g - c for g, c in zip(gen_forecast, cons_forecast)]
-        total_surplus = sum(max(0, net) for net in net_energy)
-        total_deficit = sum(max(0, -net) for net in net_energy)
-        
-        recommendations = {
-            'prosumer_id': prosumer_id,
-            'recommended_action': None,
-            'recommended_listing_amount': 0.0,
-            'recommended_price_per_kwh': None,
-            'expected_surplus_kwh': total_surplus,
-            'expected_deficit_kwh': total_deficit,
-            'confidence': 'medium',
-        }
-        
-        # Generate recommendations
-        if total_surplus > 0.5:  # At least 0.5 kWh surplus expected
-            recommendations['recommended_action'] = 'create_listing'
-            recommendations['recommended_listing_amount'] = min(total_surplus, 10.0)  # Max 10 kWh
-            
-            # Recommended price (can be based on market data)
-            # For now, use a default price
-            recommendations['recommended_price_per_kwh'] = int(1e15)  # 0.001 ETH in wei
-            recommendations['confidence'] = 'high' if total_surplus > 5.0 else 'medium'
-        elif total_deficit > 0.5:
-            recommendations['recommended_action'] = 'buy_energy'
-            recommendations['recommended_listing_amount'] = min(total_deficit, 10.0)
-            recommendations['confidence'] = 'medium'
-        else:
-            recommendations['recommended_action'] = 'wait'
-            recommendations['confidence'] = 'low'
-        
-        return recommendations
 
+
+# Global instance
+_forecast_service = None
+
+def get_forecast_service() -> ForecastService:
+    """Get or create global forecast service instance."""
+    global _forecast_service
+    if _forecast_service is None:
+        _forecast_service = ForecastService()
+    return _forecast_service

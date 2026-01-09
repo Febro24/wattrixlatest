@@ -2,11 +2,13 @@ import { useQuery } from 'react-query'
 import { prosumerAPI } from '../../services/api'
 
 function HouseCard({ house, isSelected, onSelect }) {
+  // NOTE: Removed fixed refetchInterval - stats refresh on window focus or after mutations
   const { data: stats } = useQuery(
     ['prosumerStats', house.id],
     () => prosumerAPI.getStats(house.id),
     {
-      refetchInterval: 30000,
+      refetchOnWindowFocus: true,
+      staleTime: 60000, // Consider data fresh for 60 seconds
     }
   )
 

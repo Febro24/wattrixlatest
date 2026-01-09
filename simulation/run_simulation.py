@@ -62,6 +62,17 @@ def main():
         action='store_true',
         help='Format output for backend ingestion'
     )
+    parser.add_argument(
+        '--persist-to-backend',
+        action='store_true',
+        help='Automatically persist simulation data to backend database'
+    )
+    parser.add_argument(
+        '--auto-create-listings',
+        action='store_true',
+        default=True,
+        help='Automatically create listings for prosumers with surplus (default: True)'
+    )
     
     args = parser.parse_args()
     
@@ -143,6 +154,50 @@ def main():
     # Export to JSON
     logger.info(f"\nExporting data to {args.output}...")
     engine.export_to_json(args.output, format_for_backend=args.format_backend)
+    
+    # Persist to backend if requested
+    if args.persist_to_backend:
+        logger.info("\nPersisting data to backend database...")
+        try:
+            # Import persistence service
+            import sys
+            backend_path = Path(__file__).parent.parent / 'backend'
+            if str(backend_path) not in sys.path:
+                sys.path.insert(0, str(backend_path.parent))
+            
+            from backend.services.simulation_persistence import persist_simulation_data
+            
+            # Format data for backend
+            formatted_data = []
+            for entry in simulation_data:
+                formatted_entry = {
+                    'house_id': entry['house_id'],
+                    'prosumer_id': entry['house_id'],
+                    'timestamp': entry['timestamp'],
+                    'energy_generated': entry['energy_generated'],
+                    'energy_consumed': entry['energy_consumed'],
+                    'energy_surplus': entry['energy_surplus'],
+                    'house_address': entry.get('house_address', f"House {entry['house_id']}"),
+                }
+                formatted_data.append(formatted_entry)
+            
+            # Persist data
+            persist_stats = persist_simulation_data(
+                formatted_data,
+                create_prosumers=True,
+                auto_create_listings=args.auto_create_listings
+            )
+            
+            logger.info(f"Persistence complete:")
+            logger.info(f"  Processed: {persist_stats['processed']}")
+            logger.info(f"  Created: {persist_stats['created']}")
+            logger.info(f"  Updated: {persist_stats['updated']}")
+            logger.info(f"  Listings created: {persist_stats['listings_created']}")
+            if persist_stats['errors'] > 0:
+                logger.warning(f"  Errors: {persist_stats['errors']}")
+        except Exception as e:
+            logger.error(f"Error persisting to backend: {e}", exc_info=True)
+            logger.warning("Continuing without backend persistence...")
     
     # Save statistics
     stats_output = Path(args.output).parent / 'simulation_statistics.json'

@@ -2,11 +2,14 @@ import { useQuery } from 'react-query'
 import { prosumerAPI } from '../../services/api'
 
 function EnergyOverview({ house, houseId }) {
+  // NOTE: Removed fixed refetchInterval - stats refresh on window focus or after mutations
   const { data: stats, isLoading } = useQuery(
     ['prosumerStats', houseId],
     () => prosumerAPI.getStats(houseId),
     {
-      refetchInterval: 30000,
+      enabled: !!houseId,
+      refetchOnWindowFocus: true,
+      staleTime: 60000, // Consider data fresh for 60 seconds
     }
   )
 
@@ -25,6 +28,7 @@ function EnergyOverview({ house, houseId }) {
   const totalConsumed = parseFloat(stats?.total_energy_consumed || 0)
   const totalSold = parseFloat(stats?.total_energy_sold || 0)
   const totalBought = parseFloat(stats?.total_energy_bought || 0)
+  const energyBalance = parseFloat(stats?.energy_balance || 0)
   const netEnergy = totalGenerated - totalConsumed
   const selfSufficiency = stats?.self_sufficiency || 0
 
@@ -90,6 +94,12 @@ function EnergyOverview({ house, houseId }) {
               <span className="text-sm text-gray-700">Energy Bought</span>
               <span className="text-lg font-bold text-purple-600">
                 {totalBought.toFixed(2)} kWh
+              </span>
+            </div>
+            <div className="flex justify-between items-center p-3 bg-indigo-50 rounded">
+              <span className="text-sm text-gray-700">Energy Balance</span>
+              <span className="text-lg font-bold text-indigo-600">
+                {energyBalance.toFixed(2)} kWh
               </span>
             </div>
             <div className="flex justify-between items-center p-3 bg-gray-50 rounded">

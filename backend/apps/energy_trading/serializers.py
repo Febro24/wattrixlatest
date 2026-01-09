@@ -25,11 +25,12 @@ class ProsumerSerializer(serializers.ModelSerializer):
             'id', 'user', 'username', 'blockchain_prosumer_id', 'house_address',
             'wallet_address', 'is_active', 'total_energy_generated',
             'total_energy_consumed', 'total_energy_sold', 'total_energy_bought',
-            'created_at', 'updated_at'
+            'energy_balance', 'created_at', 'updated_at'
         ]
         read_only_fields = [
             'id', 'total_energy_generated', 'total_energy_consumed',
-            'total_energy_sold', 'total_energy_bought', 'created_at', 'updated_at'
+            'total_energy_sold', 'total_energy_bought', 'energy_balance',
+            'created_at', 'updated_at'
         ]
 
 
@@ -85,6 +86,23 @@ class EnergyListingCreateSerializer(serializers.ModelSerializer):
     class Meta:
         model = EnergyListing
         fields = ['prosumer', 'energy_amount', 'price_per_kwh', 'expires_at']
+        # prosumer will be set automatically in perform_create, but allow it for validation
+    
+    def validate_energy_amount(self, value):
+        """Validate energy amount."""
+        if value <= 0:
+            raise serializers.ValidationError('Energy amount must be greater than 0.')
+        if value < 0.1:
+            raise serializers.ValidationError('Energy amount must be at least 0.1 kWh.')
+        return value
+    
+    def validate_price_per_kwh(self, value):
+        """Validate price per kWh."""
+        if value <= 0:
+            raise serializers.ValidationError('Price per kWh must be greater than 0.')
+        if value < 1:
+            raise serializers.ValidationError('Price per kWh must be at least 1 wei.')
+        return value
     
     def create(self, validated_data):
         # Set available_amount to energy_amount initially

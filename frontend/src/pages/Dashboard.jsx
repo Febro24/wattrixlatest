@@ -7,17 +7,27 @@ import HouseList from '../components/dashboard/HouseList'
 import EnergyChart from '../components/dashboard/EnergyChart'
 import ListingPanel from '../components/dashboard/ListingPanel'
 import StatsCards from '../components/dashboard/StatsCards'
+import EnergyRequestModal from '../components/dashboard/EnergyRequestModal'
+import TransactionHistory from '../components/dashboard/TransactionHistory'
+import EnergyForecast from '../components/dashboard/EnergyForecast'
 
 function Dashboard() {
   const [selectedHouseId, setSelectedHouseId] = useState(null)
   const [timeRange, setTimeRange] = useState('7d') // 7d, 30d, 90d
+  const [showRequestModal, setShowRequestModal] = useState(false)
 
   // Fetch prosumers (houses)
+  // NOTE: Removed fixed refetchInterval - data will refresh on:
+  // 1. Manual refresh (user action)
+  // 2. After mutations (trade execution, listing creation)
+  // 3. Window focus (if needed, can add refetchOnWindowFocus)
   const { data: prosumersData, isLoading: prosumersLoading } = useQuery(
     'prosumers',
     () => prosumerAPI.getAll(),
     {
-      refetchInterval: 30000, // Refetch every 30 seconds
+      // Only refetch on window focus, not on fixed interval
+      refetchOnWindowFocus: true,
+      staleTime: 60000, // Consider data fresh for 60 seconds
     }
   )
 
@@ -37,16 +47,19 @@ function Dashboard() {
     },
     {
       enabled: !!selectedHouseId,
-      refetchInterval: 30000,
+      refetchOnWindowFocus: true,
+      staleTime: 60000, // Consider data fresh for 60 seconds
     }
   )
 
   // Fetch active listings
+  // NOTE: Listings change more frequently (trades), so shorter stale time
   const { data: listingsData, isLoading: listingsLoading } = useQuery(
     'listings',
     () => listingsAPI.getAll({ active_only: 'true' }),
     {
-      refetchInterval: 15000, // Refetch every 15 seconds
+      refetchOnWindowFocus: true,
+      staleTime: 30000, // Consider data fresh for 30 seconds (shorter for listings)
     }
   )
 
@@ -87,6 +100,17 @@ function Dashboard() {
           <div className="lg:col-span-2 space-y-6">
             {selectedHouse && (
               <>
+                <div className="flex justify-between items-center">
+                  <h2 className="text-2xl font-bold text-gray-900">
+                    House {selectedHouseId} Details
+                  </h2>
+                  <button
+                    onClick={() => setShowRequestModal(true)}
+                    className="px-4 py-2 bg-primary-600 text-white rounded-md hover:bg-primary-700"
+                  >
+                    Request Energy
+                  </button>
+                </div>
                 <EnergyOverview
                   house={selectedHouse}
                   houseId={selectedHouseId}
@@ -97,10 +121,21 @@ function Dashboard() {
                   timeRange={timeRange}
                   onTimeRangeChange={setTimeRange}
                 />
+                <EnergyForecast prosumerId={selectedHouseId} />
+                <TransactionHistory prosumerId={selectedHouseId} />
               </>
             )}
           </div>
         </div>
+
+        {/* Energy Request Modal */}
+        {selectedHouseId && (
+          <EnergyRequestModal
+            isOpen={showRequestModal}
+            onClose={() => setShowRequestModal(false)}
+            buyerId={selectedHouseId}
+          />
+        )}
       </main>
     </div>
   )

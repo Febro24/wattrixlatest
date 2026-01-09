@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, Link } from 'react-router-dom'
 import { authAPI } from '../services/api'
 
 function Login() {
@@ -76,6 +76,14 @@ function Login() {
           >
             {loading ? 'Signing in...' : 'Sign in'}
           </button>
+          <div className="text-center">
+            <Link
+              to="/signup"
+              className="text-sm text-primary-600 hover:text-primary-500"
+            >
+              Don't have an account? Sign up
+            </Link>
+          </div>
         </form>
       </div>
     </div>
