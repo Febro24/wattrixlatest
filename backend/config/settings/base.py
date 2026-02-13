@@ -143,3 +143,14 @@ BLOCKCHAIN_CONFIG = {
     'CHAIN_ID': int(os.getenv('CHAIN_ID', '80001')),  # Polygon Mumbai Testnet
 }
 
+# Wallet Configuration (Off-chain token system)
+# These settings define the conversion rates for the token-based wallet system
+# Tokens are used instead of Ethereum/MetaMask for energy trading
+WALLET_CONFIG = {
+    # Number of tokens required per kWh of energy
+    'TOKENS_PER_KWH': float(os.getenv('TOKENS_PER_KWH', '10.0')),
+    # INR value per token (for display purposes only)
+    'INR_PER_TOKEN': float(os.getenv('INR_PER_TOKEN', '1.0')),
+    # CO₂ savings factor: kg CO₂ saved per kWh of renewable energy traded
+    'CO2_SAVINGS_PER_KWH': float(os.getenv('CO2_SAVINGS_PER_KWH', '0.5')),
+}

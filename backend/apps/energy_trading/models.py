@@ -1,5 +1,20 @@
 """
 Models for energy generation, consumption, and trading data.
+
+This module contains the core data models for the WATTRIX P2P renewable energy trading system:
+
+1. Prosumer: Represents a house/user that can both generate and consume energy
+2. EnergyData: Historical energy generation and consumption records
+3. EnergyListing: Active energy listings on the marketplace
+4. Transaction (EnergyTransaction): Completed energy trades with trade_id, CO₂ savings, and token costs
+5. Wallet: Off-chain token-based wallet (OneToOne with User)
+6. WalletTransaction: Records of wallet credits/debits, linked to energy trades
+
+Key Features:
+- Off-chain token system (no Ethereum/MetaMask required)
+- Atomic trade execution with wallet operations
+- CO₂ savings tracking for environmental impact
+- Human-readable trade IDs for invoice generation
 """
 from django.db import models
 from django.contrib.auth.models import User
@@ -115,15 +130,125 @@ class EnergyListing(models.Model):
             models.Index(fields=['prosumer', '-created_at']),
         ]
 
+    def save(self, *args, **kwargs):
+        """
+        Enforce blockchain as the source of truth for active listings.
+
+        New listings must originate from on-chain events and therefore must have
+        a blockchain_listing_id. Direct ORM-based creation of active listings
+        without a blockchain reference is not allowed.
+        """
+        if self.pk is None and self.blockchain_listing_id is None:
+            raise ValueError(
+                "Direct EnergyListing creation is disabled. "
+                "Listings must be created on-chain and synced via blockchain events."
+            )
+        super().save(*args, **kwargs)
+
     def __str__(self):
         return f"Listing {self.id} - {self.energy_amount} kWh @ {self.price_per_kwh} wei"
 
 
+class Wallet(models.Model):
+    """
+    Off-chain token-based wallet for users.
+    OneToOne relationship with User - created automatically when user signs up.
+    Uses TOKENS only (NO Ethereum, NO MetaMask).
+    """
+    user = models.OneToOneField(
+        User, 
+        on_delete=models.CASCADE, 
+        related_name='wallet'
+    )
+    token_balance = models.FloatField(
+        default=0.0,
+        help_text="Current token balance (used for energy trading)"
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-updated_at']
+
+    def __str__(self):
+        return f"Wallet {self.id} - {self.user.username} ({self.token_balance} tokens)"
+
+    @property
+    def inr_balance(self):
+        """
+        Display-only INR equivalent of token balance.
+        Calculated using WALLET_CONFIG['INR_PER_TOKEN'].
+        """
+        from django.conf import settings
+        return self.token_balance * settings.WALLET_CONFIG.get('INR_PER_TOKEN', 1.0)
+
+
+class WalletTransaction(models.Model):
+    """
+    Records wallet transactions (credits, debits, top-ups).
+    Links to EnergyTransaction when transaction is part of an energy trade.
+    """
+    TRANSACTION_TYPE_CHOICES = [
+        ('CREDIT', 'Credit'),
+        ('DEBIT', 'Debit'),
+        ('TOPUP', 'Top-up'),
+    ]
+    
+    wallet = models.ForeignKey(
+        Wallet, 
+        on_delete=models.CASCADE, 
+        related_name='transactions'
+    )
+    amount = models.FloatField(
+        validators=[MinValueValidator(0)],
+        help_text="Transaction amount in tokens"
+    )
+    transaction_type = models.CharField(
+        max_length=10,
+        choices=TRANSACTION_TYPE_CHOICES,
+        help_text="Type of transaction"
+    )
+    reference_id = models.CharField(
+        max_length=100,
+        null=True,
+        blank=True,
+        help_text="External reference ID (e.g., top-up transaction ID)"
+    )
+    linked_trade = models.ForeignKey(
+        'Transaction',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='wallet_transactions',
+        help_text="Linked energy trade transaction (if this wallet transaction is from a trade)"
+    )
+    timestamp = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-timestamp']
+        indexes = [
+            models.Index(fields=['wallet', '-timestamp']),
+            models.Index(fields=['-timestamp']),
+        ]
+
+    def __str__(self):
+        trade_ref = f" - Trade {self.linked_trade.trade_id}" if self.linked_trade else ""
+        return f"{self.transaction_type} {self.amount} tokens for {self.wallet.user.username}{trade_ref}"
+
+
 class Transaction(models.Model):
     """
-    Records energy trading transactions.
+    Records energy trading transactions (also known as EnergyTransaction).
     Synced with blockchain transactions.
+    Each trade is linked to wallet transactions for buyer (debit) and seller (credit).
     """
+    # Human-readable unique trade ID (format: TRADE-YYYYMMDD-XXXXX)
+    trade_id = models.CharField(
+        max_length=20,
+        unique=True,
+        null=True,
+        blank=True,
+        help_text="Human-readable unique trade identifier"
+    )
     blockchain_transaction_id = models.BigIntegerField(unique=True, null=True, blank=True)
     listing = models.ForeignKey(EnergyListing, on_delete=models.PROTECT, related_name='transactions')
     buyer = models.ForeignKey(Prosumer, on_delete=models.PROTECT, related_name='purchases')
@@ -143,6 +268,14 @@ class Transaction(models.Model):
         validators=[MinValueValidator(1)],
         help_text="Price per kWh in wei"
     )
+    tokens_spent = models.FloatField(
+        default=0.0,
+        help_text="Tokens spent by buyer for this trade (calculated from energy_amount * TOKENS_PER_KWH)"
+    )
+    co2_saved = models.FloatField(
+        default=0.0,
+        help_text="CO₂ saved in kg (environmental impact: energy_amount * CO2_SAVINGS_PER_KWH)"
+    )
     timestamp = models.DateTimeField()
     blockchain_tx_hash = models.CharField(max_length=66, unique=True, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -153,8 +286,16 @@ class Transaction(models.Model):
             models.Index(fields=['buyer', '-timestamp']),
             models.Index(fields=['seller', '-timestamp']),
             models.Index(fields=['-timestamp']),
+            models.Index(fields=['trade_id']),
         ]
+        # Keep table name as 'energy_trading_transaction' for backward compatibility
+        db_table = 'energy_trading_transaction'
 
     def __str__(self):
-        return f"Transaction {self.id} - {self.energy_amount} kWh from {self.seller.user.username} to {self.buyer.user.username}"
+        trade_id_str = f" [{self.trade_id}]" if self.trade_id else ""
+        return f"Transaction {self.id}{trade_id_str} - {self.energy_amount} kWh from {self.seller.user.username} to {self.buyer.user.username}"
+
+
+# Alias for backward compatibility
+EnergyTransaction = Transaction
 

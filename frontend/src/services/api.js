@@ -209,5 +209,38 @@ export const blockchainAPI = {
   },
 }
 
+/**
+ * Wallet API
+ */
+export const walletAPI = {
+  getWallet: async () => {
+    const response = await api.get(API_ENDPOINTS.WALLET)
+    return response.data
+  },
+
+  getTransactions: async () => {
+    const response = await api.get(API_ENDPOINTS.WALLET_TRANSACTIONS)
+    return response.data
+  },
+
+  topup: async (amount, paymentMethod = 'SIMULATED') => {
+    const response = await api.post(API_ENDPOINTS.WALLET_TOPUP, {
+      amount,
+      payment_method: paymentMethod,
+    })
+    return response.data
+  },
+}
+
+/**
+ * Trade API
+ */
+export const tradeAPI = {
+  getInvoice: async (tradeId) => {
+    const response = await api.get(API_ENDPOINTS.TRADE_INVOICE(tradeId))
+    return response.data
+  },
+}
+
 export default api
 

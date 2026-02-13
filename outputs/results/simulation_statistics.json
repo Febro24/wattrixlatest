@@ -1,90 +1,90 @@
 {
   "simulation_period": {
-    "start": "2026-01-08T00:00:00",
-    "end": "2026-01-15T00:00:00",
+    "start": "2026-01-09T00:00:00",
+    "end": "2026-01-16T00:00:00",
     "duration_days": 7
   },
   "overall_statistics": {
-    "total_generated_kwh": 817.91,
-    "total_consumed_kwh": 5239.711,
-    "total_exported_kwh": 0.239,
-    "total_imported_kwh": 4462.132,
-    "net_export_kwh": -4461.893,
-    "average_daily_generation": 116.844,
-    "average_daily_consumption": 748.53
+    "total_generated_kwh": 686.501,
+    "total_consumed_kwh": 5217.441,
+    "total_exported_kwh": 0.0,
+    "total_imported_kwh": 4558.783,
+    "net_export_kwh": -4558.783,
+    "average_daily_generation": 98.072,
+    "average_daily_consumption": 745.349
   },
   "house_statistics": {
     "1": {
       "house_id": 1,
-      "total_generated_kwh": 117.896,
-      "total_consumed_kwh": 167.768,
-      "total_exported_kwh": 0.0,
-      "total_imported_kwh": 58.707,
-      "net_export_kwh": -58.707,
-      "self_sufficiency": 65.01
+      "total_generated_kwh": 98.955,
+      "total_consumed_kwh": 167.639,
+      "total_exported_kwh": -0.0,
+      "total_imported_kwh": 74.919,
+      "net_export_kwh": -74.919,
+      "self_sufficiency": 55.31
     },
     "2": {
       "house_id": 2,
-      "total_generated_kwh": 73.685,
-      "total_consumed_kwh": 534.903,
+      "total_generated_kwh": 61.847,
+      "total_consumed_kwh": 538.419,
       "total_exported_kwh": 0.0,
-      "total_imported_kwh": 461.218,
-      "net_export_kwh": -461.218,
-      "self_sufficiency": 13.78
+      "total_imported_kwh": 476.572,
+      "net_export_kwh": -476.572,
+      "self_sufficiency": 11.49
     },
     "3": {
       "house_id": 3,
-      "total_generated_kwh": 176.844,
-      "total_consumed_kwh": 237.425,
-      "total_exported_kwh": 0.0,
-      "total_imported_kwh": 74.326,
-      "net_export_kwh": -74.326,
-      "self_sufficiency": 68.69
+      "total_generated_kwh": 148.432,
+      "total_consumed_kwh": 233.708,
+      "total_exported_kwh": -0.0,
+      "total_imported_kwh": 95.15,
+      "net_export_kwh": -95.15,
+      "self_sufficiency": 59.29
     },
     "4": {
       "house_id": 4,
-      "total_generated_kwh": 58.948,
-      "total_consumed_kwh": 1425.477,
+      "total_generated_kwh": 49.477,
+      "total_consumed_kwh": 1442.919,
       "total_exported_kwh": 0.0,
-      "total_imported_kwh": 1366.529,
-      "net_export_kwh": -1366.529,
-      "self_sufficiency": 4.14
+      "total_imported_kwh": 1393.442,
+      "net_export_kwh": -1393.442,
+      "self_sufficiency": 3.43
     },
     "5": {
       "house_id": 5,
-      "total_generated_kwh": 88.422,
-      "total_consumed_kwh": 378.822,
+      "total_generated_kwh": 74.216,
+      "total_consumed_kwh": 373.605,
       "total_exported_kwh": -0.0,
-      "total_imported_kwh": 291.236,
-      "net_export_kwh": -291.236,
-      "self_sufficiency": 23.12
+      "total_imported_kwh": 299.799,
+      "net_export_kwh": -299.799,
+      "self_sufficiency": 19.75
     },
     "6": {
       "house_id": 6,
-      "total_generated_kwh": 147.37,
-      "total_consumed_kwh": 165.313,
-      "total_exported_kwh": 0.239,
-      "total_imported_kwh": 34.312,
-      "net_export_kwh": -34.073,
-      "self_sufficiency": 79.24
+      "total_generated_kwh": 123.694,
+      "total_consumed_kwh": 163.869,
+      "total_exported_kwh": -0.0,
+      "total_imported_kwh": 51.207,
+      "net_export_kwh": -51.207,
+      "self_sufficiency": 68.75
     },
     "7": {
       "house_id": 7,
-      "total_generated_kwh": 51.579,
-      "total_consumed_kwh": 1877.496,
+      "total_generated_kwh": 43.293,
+      "total_consumed_kwh": 1849.599,
       "total_exported_kwh": 0.0,
-      "total_imported_kwh": 1825.917,
-      "net_export_kwh": -1825.917,
-      "self_sufficiency": 2.75
+      "total_imported_kwh": 1806.307,
+      "net_export_kwh": -1806.307,
+      "self_sufficiency": 2.34
     },
     "8": {
       "house_id": 8,
-      "total_generated_kwh": 103.159,
-      "total_consumed_kwh": 452.509,
-      "total_exported_kwh": -0.0,
-      "total_imported_kwh": 349.891,
-      "net_export_kwh": -349.891,
-      "self_sufficiency": 22.68
+      "total_generated_kwh": 86.586,
+      "total_consumed_kwh": 447.672,
+      "total_exported_kwh": 0.0,
+      "total_imported_kwh": 361.379,
+      "net_export_kwh": -361.379,
+      "self_sufficiency": 19.28
     }
   }
 }

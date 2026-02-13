@@ -13,9 +13,23 @@ function Header() {
     <header className="bg-white shadow">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center py-4">
-          <div className="flex items-center">
+          <div className="flex items-center space-x-4">
             <h1 className="text-2xl font-bold text-primary-600">Wattrix</h1>
-            <span className="ml-2 text-sm text-gray-500">Energy Trading Platform</span>
+            <span className="text-sm text-gray-500">Energy Trading Platform</span>
+            <nav className="ml-4 flex space-x-4">
+              <button
+                onClick={() => navigate('/')}
+                className="text-sm font-medium text-gray-700 hover:text-gray-900 hover:underline"
+              >
+                Dashboard
+              </button>
+              <button
+                onClick={() => navigate('/wallet')}
+                className="text-sm font-medium text-gray-700 hover:text-gray-900 hover:underline"
+              >
+                Wallet
+              </button>
+            </nav>
           </div>
           <button
             onClick={handleLogout}

@@ -25,10 +25,13 @@ function EnergyRequestModal({ isOpen, onClose, buyerId, suggestedAmount, maxPric
     ),
     {
       onSuccess: () => {
-        // Invalidate queries to refresh data
+        // Invalidate queries to refresh data (lightweight conditional polling approach)
+        // This ensures data updates immediately after trade completion without fixed polling intervals
         queryClient.invalidateQueries('prosumers')
         queryClient.invalidateQueries('listings')
         queryClient.invalidateQueries('transactions')
+        queryClient.invalidateQueries('wallet') // Refresh wallet balance after trade
+        queryClient.invalidateQueries('wallet-transactions') // Refresh wallet transaction history
         queryClient.invalidateQueries(['prosumerStats', buyerId])
         
         // Reset form and close
@@ -36,6 +39,9 @@ function EnergyRequestModal({ isOpen, onClose, buyerId, suggestedAmount, maxPric
         setMaxPrice('1000000000000000')
         setError(null)
         onClose()
+        
+        // Show success message
+        alert('Energy trade completed successfully!')
       },
       onError: (err) => {
         setError(err.response?.data?.error || 'Failed to request energy')

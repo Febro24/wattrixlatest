@@ -1,8 +1,12 @@
+import { useState } from 'react'
 import { useQuery } from 'react-query'
 import { transactionsAPI } from '../../services/api'
 import { format, parseISO } from 'date-fns'
+import TradeInvoiceModal from './TradeInvoiceModal'
 
 function TransactionHistory({ prosumerId }) {
+  const [selectedTradeId, setSelectedTradeId] = useState(null)
+  const [showInvoice, setShowInvoice] = useState(false)
   // NOTE: Removed fixed refetchInterval - transactions refresh on window focus or after trades
   const { data, isLoading } = useQuery(
     ['transactions', prosumerId],
@@ -60,6 +64,12 @@ function TransactionHistory({ prosumerId }) {
                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Total (wei)
                 </th>
+                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  CO₂ Saved
+                </th>
+                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Invoice
+                </th>
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
@@ -68,6 +78,7 @@ function TransactionHistory({ prosumerId }) {
                 const counterparty = isBuyer ? tx.seller_username : tx.buyer_username
                 const type = isBuyer ? 'Buy' : 'Sell'
                 const typeColor = isBuyer ? 'text-green-600' : 'text-blue-600'
+                const hasTradeId = !!tx.trade_id
 
                 return (
                   <tr key={tx.id} className="hover:bg-gray-50">
@@ -89,12 +100,42 @@ function TransactionHistory({ prosumerId }) {
                     <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
                       {parseFloat(tx.total_price).toLocaleString()}
                     </td>
+                    <td className="px-4 py-3 whitespace-nowrap text-sm text-green-600 font-medium">
+                      {tx.co2_saved ? `${parseFloat(tx.co2_saved).toFixed(3)} kg` : '-'}
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap text-sm">
+                      {hasTradeId ? (
+                        <button
+                          onClick={() => {
+                            setSelectedTradeId(tx.trade_id)
+                            setShowInvoice(true)
+                          }}
+                          className="text-primary-600 hover:text-primary-800 hover:underline"
+                        >
+                          View
+                        </button>
+                      ) : (
+                        <span className="text-gray-400">-</span>
+                      )}
+                    </td>
                   </tr>
                 )
               })}
             </tbody>
           </table>
         </div>
+      )}
+
+      {/* Trade Invoice Modal */}
+      {showInvoice && selectedTradeId && (
+        <TradeInvoiceModal
+          tradeId={selectedTradeId}
+          isOpen={showInvoice}
+          onClose={() => {
+            setShowInvoice(false)
+            setSelectedTradeId(null)
+          }}
+        />
       )}
     </div>
   )

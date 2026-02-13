@@ -3,7 +3,7 @@ Serializers for energy trading API.
 """
 from rest_framework import serializers
 from django.contrib.auth.models import User
-from .models import Prosumer, EnergyData, EnergyListing, Transaction
+from .models import Prosumer, EnergyData, EnergyListing, Transaction, Wallet, WalletTransaction
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -111,7 +111,7 @@ class EnergyListingCreateSerializer(serializers.ModelSerializer):
 
 
 class TransactionSerializer(serializers.ModelSerializer):
-    """Serializer for Transaction model."""
+    """Serializer for Transaction (EnergyTransaction) model."""
     listing_id = serializers.IntegerField(source='listing.id', read_only=True)
     buyer_id = serializers.IntegerField(source='buyer.id', read_only=True)
     buyer_username = serializers.CharField(source='buyer.user.username', read_only=True)
@@ -121,10 +121,54 @@ class TransactionSerializer(serializers.ModelSerializer):
     class Meta:
         model = Transaction
         fields = [
-            'id', 'blockchain_transaction_id', 'listing_id',
+            'id', 'trade_id', 'blockchain_transaction_id', 'listing_id',
             'buyer_id', 'buyer_username', 'seller_id', 'seller_username',
-            'energy_amount', 'total_price', 'price_per_kwh', 'timestamp',
-            'blockchain_tx_hash', 'created_at'
+            'energy_amount', 'total_price', 'price_per_kwh', 'tokens_spent',
+            'co2_saved', 'timestamp', 'blockchain_tx_hash', 'created_at'
         ]
-        read_only_fields = ['id', 'created_at']
+        read_only_fields = ['id', 'trade_id', 'tokens_spent', 'co2_saved', 'created_at']
+
+
+class WalletSerializer(serializers.ModelSerializer):
+    """Serializer for Wallet model."""
+    username = serializers.CharField(source='user.username', read_only=True)
+    inr_balance = serializers.FloatField(read_only=True)
+    
+    class Meta:
+        model = Wallet
+        fields = ['id', 'user', 'username', 'token_balance', 'inr_balance', 'updated_at']
+        read_only_fields = ['id', 'user', 'updated_at']
+
+
+class WalletTransactionSerializer(serializers.ModelSerializer):
+    """Serializer for WalletTransaction model."""
+    wallet_id = serializers.IntegerField(source='wallet.id', read_only=True)
+    username = serializers.CharField(source='wallet.user.username', read_only=True)
+    linked_trade_id = serializers.CharField(source='linked_trade.trade_id', read_only=True)
+    
+    class Meta:
+        model = WalletTransaction
+        fields = [
+            'id', 'wallet_id', 'username', 'amount', 'transaction_type',
+            'reference_id', 'linked_trade_id', 'timestamp'
+        ]
+        read_only_fields = ['id', 'timestamp']
+
+
+class WalletTopupSerializer(serializers.Serializer):
+    """Serializer for wallet top-up requests."""
+    amount = serializers.FloatField(min_value=0.01)
+    payment_method = serializers.ChoiceField(
+        choices=['UPI', 'CARD', 'SIMULATED'],
+        default='SIMULATED',
+        help_text="Payment method (SIMULATED for testing)"
+    )
+    
+    def validate_amount(self, value):
+        """Validate top-up amount."""
+        if value <= 0:
+            raise serializers.ValidationError('Top-up amount must be greater than 0.')
+        if value > 1000000:
+            raise serializers.ValidationError('Top-up amount cannot exceed 1,000,000 tokens.')
+        return value
 

@@ -8,7 +8,7 @@ from rest_framework.response import Response
 from rest_framework.authtoken.models import Token
 from django.contrib.auth.models import User
 from django.db import transaction
-from backend.apps.energy_trading.models import Prosumer
+from backend.apps.energy_trading.models import Prosumer, Wallet
 
 
 @api_view(['POST'])
@@ -60,7 +60,7 @@ def signup(request):
             status=status.HTTP_400_BAD_REQUEST
         )
     
-    # Create user and prosumer atomically
+    # Create user, prosumer, and wallet atomically
     try:
         with transaction.atomic():
             # Create user
@@ -76,6 +76,12 @@ def signup(request):
                 user=user,
                 house_address=house_address,
                 is_active=True
+            )
+            
+            # Create wallet (1:1 relationship) - required for token-based trading
+            wallet = Wallet.objects.create(
+                user=user,
+                token_balance=0.0
             )
             
             # Generate auth token

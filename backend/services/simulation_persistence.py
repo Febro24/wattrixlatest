@@ -23,7 +23,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Dict, List
 
-from backend.apps.energy_trading.models import Prosumer, EnergyData, EnergyListing
+from backend.apps.energy_trading.models import Prosumer, EnergyData, EnergyListing, Wallet
 from django.contrib.auth.models import User
 
 logger = logging.getLogger(__name__)
@@ -107,7 +107,12 @@ class SimulationPersistenceService:
                     house_address=record.get('house_address', f"Simulated House {prosumer_id}"),
                     is_active=True
                 )
-                logger.info(f"Created prosumer {prosumer_id}")
+                # Create wallet for new user (required for token-based trading)
+                Wallet.objects.get_or_create(
+                    user=user,
+                    defaults={'token_balance': 0.0}
+                )
+                logger.info(f"Created prosumer {prosumer_id} with wallet")
             else:
                 logger.warning(f"Prosumer {prosumer_id} not found, skipping record")
                 stats['errors'] += 1

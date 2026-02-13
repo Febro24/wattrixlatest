@@ -10,11 +10,14 @@ from django.db.models import Sum, Q, Count, F
 from django.utils import timezone
 from datetime import timedelta
 from decimal import Decimal
-from .models import Prosumer, EnergyData, EnergyListing, Transaction
+from .models import Prosumer, EnergyData, EnergyListing, Transaction, Wallet, WalletTransaction
 from .serializers import (
     ProsumerSerializer, EnergyDataSerializer, EnergyDataCreateSerializer,
-    EnergyListingSerializer, EnergyListingCreateSerializer, TransactionSerializer
+    EnergyListingSerializer, EnergyListingCreateSerializer, TransactionSerializer,
+    WalletSerializer, WalletTransactionSerializer, WalletTopupSerializer
 )
+from backend.apps.blockchain.services.web3_service import get_web3_service
+from backend.apps.blockchain.services.event_listener import BlockchainEventListener
 from backend.services.trading_service import TradingService
 from backend.services.pricing_service import PricingService
 from backend.services.forecast_service import get_forecast_service
@@ -189,45 +192,62 @@ class EnergyListingViewSet(viewsets.ModelViewSet):
         if self.action == 'create':
             return EnergyListingCreateSerializer
         return EnergyListingSerializer
-    
-    def perform_create(self, serializer):
+
+    def create(self, request, *args, **kwargs):
         """
-        Create listing with ownership validation and surplus check.
-        Uses dynamic pricing if price not provided.
+        Create a new listing by executing an on-chain transaction.
+
+        Flow:
+        - Validate request and surplus using existing logic.
+        - Call Web3Service.create_energy_listing() to write to the blockchain.
+        - After confirmation, sync listing from blockchain into Django via event listener.
+        - Return the synced listing plus blockchain metadata (tx hash, block, gas, polygonscan URL).
         """
         # Get current user's prosumer
         try:
-            prosumer = Prosumer.objects.get(user=self.request.user, is_active=True)
+            prosumer = Prosumer.objects.get(user=request.user, is_active=True)
         except Prosumer.DoesNotExist:
             raise serializers.ValidationError(
                 {'error': 'No prosumer profile found. Please contact support.'}
             )
-        
-        # Validate that prosumer in request matches current user
-        requested_prosumer_id = self.request.data.get('prosumer')
+
+        # Validate that prosumer in request matches current user (if provided)
+        requested_prosumer_id = request.data.get('prosumer')
         if requested_prosumer_id and int(requested_prosumer_id) != prosumer.id:
             raise serializers.ValidationError(
                 {'error': 'You can only create listings for your own prosumer profile.'}
             )
-        
+
+        if not prosumer.wallet_address:
+            raise serializers.ValidationError(
+                {'error': 'Prosumer does not have an associated blockchain wallet address.'}
+            )
+
+        # Base serializer validation (energy_amount, price, expires_at)
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        validated = serializer.validated_data
+        energy_amount = validated['energy_amount']  # Decimal kWh
+        price_per_kwh = validated.get('price_per_kwh')
+        expires_at = validated.get('expires_at')
+
         # Get latest energy data to check surplus
         latest_data = EnergyData.objects.filter(
             prosumer=prosumer
         ).order_by('-timestamp').first()
-        
+
         # Get total available from existing active listings
         existing_listings_total = EnergyListing.objects.filter(
             prosumer=prosumer,
             is_active=True
         ).aggregate(total=Sum('available_amount'))['total'] or Decimal('0')
-        
+
         # Calculate available surplus
         current_surplus = latest_data.energy_surplus if latest_data else Decimal('0')
         total_available = current_surplus + existing_listings_total
-        
-        energy_amount = Decimal(str(self.request.data.get('energy_amount', 0)))
-        
-        # Provide helpful error messages
+
+        # Provide helpful error messages (same as previous logic)
         if not latest_data:
             raise serializers.ValidationError(
                 {
@@ -236,33 +256,128 @@ class EnergyListingViewSet(viewsets.ModelViewSet):
                     'total_available': 0
                 }
             )
-        
+
         if total_available <= 0:
             raise serializers.ValidationError(
                 {
-                    'error': f'No surplus energy available. Current surplus: {current_surplus} kWh. Please run simulation or wait for energy generation.',
+                    'error': (
+                        'No surplus energy available. '
+                        f'Current surplus: {current_surplus} kWh. '
+                        'Please run simulation or wait for energy generation.'
+                    ),
                     'current_surplus': float(current_surplus),
                     'total_available': float(total_available)
                 }
             )
-        
+
         if energy_amount > total_available:
             raise serializers.ValidationError(
                 {
-                    'error': f'Insufficient surplus. Available: {total_available} kWh (Current: {current_surplus} kWh + Existing listings: {existing_listings_total} kWh), Requested: {energy_amount} kWh',
+                    'error': (
+                        f'Insufficient surplus. Available: {total_available} kWh '
+                        f'(Current: {current_surplus} kWh + '
+                        f'Existing listings: {existing_listings_total} kWh), '
+                        f'Requested: {energy_amount} kWh'
+                    ),
                     'current_surplus': float(current_surplus),
                     'total_available': float(total_available),
                     'requested': float(energy_amount)
                 }
             )
-        
+
         # If price not provided, use dynamic pricing
-        if 'price_per_kwh' not in self.request.data or not self.request.data.get('price_per_kwh'):
+        if price_per_kwh is None:
             dynamic_price = PricingService.calculate_dynamic_price(prosumer_id=prosumer.id)
-            serializer.validated_data['price_per_kwh'] = dynamic_price
-        
-        # Set prosumer to current user's prosumer
-        serializer.save(prosumer=prosumer)
+            price_per_kwh = dynamic_price
+
+        # Convert to on-chain units
+        from decimal import Decimal as _D
+
+        energy_amount_wei = int(_D(str(energy_amount)) * _D("1e18"))
+
+        # Map expires_at to expires_in_hours for contract
+        if expires_at:
+            now = timezone.now()
+            delta_seconds = max(0, int((expires_at - now).total_seconds()))
+            expires_in_hours = delta_seconds // 3600
+        else:
+            expires_in_hours = 0
+
+        web3_service = get_web3_service()
+        onchain_result = web3_service.create_energy_listing(
+            wallet_address=prosumer.wallet_address,
+            energy_amount=energy_amount_wei,
+            price_per_kwh=int(price_per_kwh),
+            expires_in_hours=int(expires_in_hours),
+        )
+
+        if not onchain_result.get('success'):
+            return Response(
+                {
+                    'error': onchain_result.get('error', 'Failed to create listing on-chain'),
+                },
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        event_data = onchain_result.get('event_data') or {}
+        listing_id = event_data.get('listingId')
+        if listing_id is None:
+            return Response(
+                {
+                    'error': 'On-chain listing creation succeeded but no listingId was returned in event data.',
+                    'tx_hash': onchain_result.get('tx_hash'),
+                    'polygonscan_url': onchain_result.get('polygonscan_url'),
+                },
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+        # Sync listing from blockchain into Django (source of truth)
+        listener = BlockchainEventListener()
+        listing = listener.sync_listing_from_blockchain(int(listing_id))
+
+        if listing is None:
+            return Response(
+                {
+                    'error': 'Failed to sync listing from blockchain after on-chain creation.',
+                    'tx_hash': onchain_result.get('tx_hash'),
+                    'polygonscan_url': onchain_result.get('polygonscan_url'),
+                },
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+        # Attach tx hash to listing for reference
+        listing.blockchain_tx_hash = onchain_result.get('tx_hash')
+        listing.save(update_fields=['blockchain_tx_hash'])
+
+        output_serializer = EnergyListingSerializer(listing)
+        return Response(
+            {
+                'listing': output_serializer.data,
+                'tx_hash': onchain_result.get('tx_hash'),
+                'block_number': onchain_result.get('block_number'),
+                'gas_used': onchain_result.get('gas_used'),
+                'polygonscan_url': onchain_result.get('polygonscan_url'),
+                'event_data': event_data,
+            },
+            status=status.HTTP_201_CREATED
+        )
+    
+    def perform_create(self, serializer):
+        """
+        Disable direct ORM-based listing creation.
+
+        Active listings must be created on-chain via the smart contract and
+        synced into the database by the blockchain event listener.
+        """
+        raise serializers.ValidationError(
+            {
+                'error': (
+                    'Direct listing creation is disabled. '
+                    'Create listings via the blockchain (smart contract) so that '
+                    'they can be synced into the system from on-chain events.'
+                )
+            }
+        )
     
     def perform_update(self, serializer):
         """Ensure users can only update their own listings."""
@@ -322,6 +437,7 @@ class TransactionViewSet(viewsets.ReadOnlyModelViewSet):
             queryset = queryset.filter(timestamp__lte=end_date)
         
         return queryset
+    
 
 
 class EnergyRequestView(APIView):
@@ -375,8 +491,8 @@ class EnergyRequestView(APIView):
                 status=status.HTTP_400_BAD_REQUEST
             )
         
-        # Execute trade
-        transaction, error = TradingService.execute_trade(
+        # Execute trade (on-chain)
+        result, error = TradingService.execute_trade(
             buyer_id=buyer_id,
             required_units=required_units,
             max_price_per_kwh=max_price_per_kwh
@@ -388,9 +504,27 @@ class EnergyRequestView(APIView):
                 status=status.HTTP_400_BAD_REQUEST
             )
         
-        # Serialize and return transaction
-        serializer = TransactionSerializer(transaction)
-        return Response(serializer.data, status=status.HTTP_201_CREATED)
+        transaction = result.get('transaction')
+        tx_hash = result.get('tx_hash')
+        block_number = result.get('block_number')
+        gas_used = result.get('gas_used')
+        polygonscan_url = result.get('polygonscan_url')
+        event_data = result.get('event_data')
+
+        # Serialize and return transaction plus blockchain metadata
+        tx_payload = TransactionSerializer(transaction).data if transaction else None
+
+        return Response(
+            {
+                'transaction': tx_payload,
+                'tx_hash': tx_hash,
+                'block_number': block_number,
+                'gas_used': gas_used,
+                'polygonscan_url': polygonscan_url,
+                'event_data': event_data,
+            },
+            status=status.HTTP_201_CREATED
+        )
     
     def get(self, request):
         """
@@ -428,4 +562,164 @@ class EnergyRequestView(APIView):
             'eligible_sellers': eligible_sellers,
             'count': len(eligible_sellers)
         })
+
+
+class TradeInvoiceView(APIView):
+    """
+    API endpoint for trade invoice.
+    
+    GET /api/energy/trades/{trade_id}/invoice/
+    Returns detailed invoice information for a specific trade.
+    """
+    permission_classes = [IsAuthenticated]
+    
+    def get(self, request, trade_id):
+        """Get trade invoice by trade_id."""
+        try:
+            # Find transaction by trade_id
+            transaction = Transaction.objects.select_related(
+                'listing', 'buyer__user', 'seller__user'
+            ).get(trade_id=trade_id)
+        except Transaction.DoesNotExist:
+            return Response(
+                {'error': f'Trade with ID {trade_id} not found'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+        
+        # Build invoice data
+        from django.conf import settings
+        
+        invoice_data = {
+            'trade_id': transaction.trade_id,
+            'invoice_date': transaction.timestamp.isoformat(),
+            'buyer': {
+                'id': transaction.buyer.id,
+                'username': transaction.buyer.user.username,
+                'house_address': transaction.buyer.house_address,
+            },
+            'seller': {
+                'id': transaction.seller.id,
+                'username': transaction.seller.user.username,
+                'house_address': transaction.seller.house_address,
+            },
+            'energy_details': {
+                'amount_kwh': float(transaction.energy_amount),
+                'price_per_kwh_wei': float(transaction.price_per_kwh),
+                'total_price_wei': float(transaction.total_price),
+            },
+            'payment_details': {
+                'tokens_spent': transaction.tokens_spent,
+                'tokens_per_kwh': settings.WALLET_CONFIG.get('TOKENS_PER_KWH', 10.0),
+            },
+            'environmental_impact': {
+                'co2_saved_kg': transaction.co2_saved,
+                'co2_per_kwh': settings.WALLET_CONFIG.get('CO2_SAVINGS_PER_KWH', 0.5),
+                'description': 'CO₂ emissions saved by trading renewable energy',
+            },
+            'blockchain': {
+                'transaction_hash': transaction.blockchain_tx_hash,
+                'blockchain_transaction_id': transaction.blockchain_transaction_id,
+            },
+        }
+        
+        return Response(invoice_data)
+
+
+class WalletView(APIView):
+    """
+    API endpoint for wallet operations.
+    
+    GET /api/wallet/ - Get current user's wallet
+    """
+    permission_classes = [IsAuthenticated]
+    
+    def get(self, request):
+        """Get current user's wallet."""
+        try:
+            wallet = Wallet.objects.get(user=request.user)
+            serializer = WalletSerializer(wallet)
+            return Response(serializer.data)
+        except Wallet.DoesNotExist:
+            # Create wallet if it doesn't exist (for existing users)
+            wallet = Wallet.objects.create(user=request.user, token_balance=0.0)
+            serializer = WalletSerializer(wallet)
+            return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+
+class WalletTransactionListView(APIView):
+    """
+    API endpoint for wallet transaction history.
+    
+    GET /api/wallet/transactions/ - Get wallet transaction history for current user
+    """
+    permission_classes = [IsAuthenticated]
+    
+    def get(self, request):
+        """Get wallet transaction history."""
+        try:
+            wallet = Wallet.objects.get(user=request.user)
+            transactions = WalletTransaction.objects.filter(wallet=wallet).select_related(
+                'linked_trade', 'linked_trade__buyer__user', 'linked_trade__seller__user'
+            ).order_by('-timestamp')
+            
+            serializer = WalletTransactionSerializer(transactions, many=True)
+            return Response({
+                'results': serializer.data,
+                'count': len(serializer.data)
+            })
+        except Wallet.DoesNotExist:
+            return Response(
+                {'error': 'Wallet not found'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+
+class WalletTopupView(APIView):
+    """
+    API endpoint for wallet top-up (simulated).
+    
+    POST /api/wallet/topup/
+    {
+        "amount": 100.0,
+        "payment_method": "SIMULATED"
+    }
+    """
+    permission_classes = [IsAuthenticated]
+    
+    def post(self, request):
+        """Simulate wallet top-up (for testing/demo purposes)."""
+        serializer = WalletTopupSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        
+        amount = serializer.validated_data['amount']
+        payment_method = serializer.validated_data.get('payment_method', 'SIMULATED')
+        
+        try:
+            wallet = Wallet.objects.get(user=request.user)
+        except Wallet.DoesNotExist:
+            wallet = Wallet.objects.create(user=request.user, token_balance=0.0)
+        
+        # Simulate top-up (atomic operation)
+        from django.db import transaction as db_transaction
+        with db_transaction.atomic():
+            wallet.refresh_from_db()
+            wallet.token_balance += amount
+            wallet.save(update_fields=['token_balance'])
+            
+            # Create wallet transaction record
+            wallet_transaction = WalletTransaction.objects.create(
+                wallet=wallet,
+                amount=amount,
+                transaction_type='TOPUP',
+                reference_id=f"TOPUP-{timezone.now().strftime('%Y%m%d%H%M%S')}-{wallet.user.id}"
+            )
+        
+        wallet_serializer = WalletSerializer(wallet)
+        transaction_serializer = WalletTransactionSerializer(wallet_transaction)
+        
+        return Response({
+            'wallet': wallet_serializer.data,
+            'transaction': transaction_serializer.data,
+            'message': f'Successfully topped up {amount} tokens via {payment_method} (simulated)'
+        }, status=status.HTTP_201_CREATED)
 

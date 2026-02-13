@@ -15,6 +15,12 @@ export const API_ENDPOINTS = {
   LISTINGS: '/energy/listings/',
   TRANSACTIONS: '/energy/transactions/',
   ENERGY_REQUEST: '/energy/request/',
+  TRADE_INVOICE: (tradeId) => `/energy/trades/${tradeId}/invoice/`,
+  
+  // Wallet
+  WALLET: '/energy/wallet/',
+  WALLET_TRANSACTIONS: '/energy/wallet/transactions/',
+  WALLET_TOPUP: '/energy/wallet/topup/',
   
   // Authentication
   AUTH_TOKEN: '/users/api-token-auth/',
