@@ -34,8 +34,9 @@ simulation/
 │   └── house.py                    # House, SolarPanel, ConsumptionProfile models
 ├── engines/
 │   ├── __init__.py
-│   ├── weather_generator.py        # Weather data generation
-│   └── simulation_engine.py        # Main simulation engine
+│   ├── weather_generator.py        # Synthetic weather generation
+│   └── simulation_engine.py       # Main simulation engine
+├── weather_adapter.py             # Weather source: synthetic or real (NASA POWER + Open-Meteo)
 ├── scenarios/
 │   ├── __init__.py
 │   └── house_profiles.py           # Predefined house profiles
@@ -74,6 +75,33 @@ python run_simulation.py \
 - `--output`: Output JSON file path
 - `--start-date`: Start date (YYYY-MM-DD, default: today)
 - `--format-backend`: Format output for backend ingestion
+- `--lat` / `--lon`: Default location for weather (optional)
+
+### Weather: Synthetic vs Real APIs
+
+Weather can come from the built-in **synthetic** generator or from **real** APIs (NASA POWER + Open-Meteo).
+
+**Example configuration (environment variables):**
+
+```bash
+# Use real weather (NASA POWER + Open-Meteo). Omit or set to false for synthetic.
+export USE_REAL_WEATHER=true
+
+# Optional: default location (latitude, longitude). Used for real API and synthetic.
+export WATTRIX_DEFAULT_LATITUDE=40.0
+export WATTRIX_DEFAULT_LONGITUDE=-3.7
+```
+
+**Example: run with real weather and custom location**
+
+```bash
+USE_REAL_WEATHER=true python run_simulation.py --days 7 --lat 40.4 --lon -3.7
+```
+
+**Caching (real weather only):**  
+Data is cached in memory by `(date, hour, lat, lon)`. When a timestep is requested, the adapter checks the cache; on a miss it fetches the **entire day** for that location from NASA POWER and Open-Meteo, then fills the cache for all 24 hours. So each (date, location) triggers at most one request per API per day. Lat/lon are rounded to 4 decimals (~11 m) so nearby coordinates reuse the same cache entry.
+
+**Fallback:** If the real APIs fail (timeout, network, or invalid response), the adapter automatically falls back to the synthetic weather generator so the simulation continues.
 
 ## Simulation Workflow
 
@@ -168,6 +196,20 @@ Each profile has different:
 - Solar capacity
 - Consumption patterns
 - Battery storage (if any)
+
+Profiles are defined in `scenarios/house_profiles.py`. The backend can build houses from DB prosumers via `create_houses_for_prosumers(prosumer_list)` (same profiles by index; no modification of this file).
+
+### Real-time editable simulation (dashboard)
+
+The dashboard can show **live** simulation metrics and allow editing parameters without changing stored profiles or historical data.
+
+- **In-memory overrides**: Editable parameters (`solar_capacity_kw`, `base_load_kw`, `battery_capacity_kwh`) are held in an in-memory override map per house. The engine uses overrides when present; otherwise it uses the default profile.
+- **Current timestep**: The backend runs a single timestep at "now" (read-only) to compute live metrics. When a house is updated, overrides are applied and the current timestep is recalculated; the UI gets the updated values immediately.
+- **No historical DB change**: Overrides apply only to the active simulation instance. Stored house profiles and historical energy data are not modified.
+
+**Engine API (used by backend):** `set_house_override(house_id, **kwargs)`, `apply_overrides()`, `run_single_timestep(timestamp=None, update_state=False)`.
+
+**HTTP API:** `GET /api/simulation/current-state/` returns all houses with live metrics; `POST /api/simulation/update-house/` with `house_id` and optional `solar_capacity_kw`, `base_load_kw`, `battery_capacity_kwh` updates overrides and returns updated house metrics.
 
 ## Output Data Format
 

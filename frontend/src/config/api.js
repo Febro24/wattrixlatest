@@ -15,6 +15,7 @@ export const API_ENDPOINTS = {
   LISTINGS: '/energy/listings/',
   TRANSACTIONS: '/energy/transactions/',
   ENERGY_REQUEST: '/energy/request/',
+  ALL_DATA: '/energy/all-data/',
   TRADE_INVOICE: (tradeId) => `/energy/trades/${tradeId}/invoice/`,
   
   // Wallet
@@ -25,10 +26,17 @@ export const API_ENDPOINTS = {
   // Authentication
   AUTH_TOKEN: '/users/api-token-auth/',
   AUTH_SIGNUP: '/users/signup/',
+  AUTH_METAMASK_MESSAGE: '/users/login/metamask/message/',
+  AUTH_METAMASK_LOGIN: '/users/login/metamask/',
+  AUTH_LINK_WALLET: '/users/link-wallet/',
   
   // Blockchain
   BLOCKCHAIN_STATUS: '/blockchain/status/',
   BLOCKCHAIN_PROSUMER_ID: '/blockchain/prosumer-id/',
+
+  // Live simulation state (real-time editable)
+  SIMULATION_CURRENT_STATE: '/simulation/current-state/',
+  SIMULATION_UPDATE_HOUSE: '/simulation/update-house/',
 }
 
 export default API_BASE_URL

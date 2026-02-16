@@ -4,17 +4,18 @@ API views for energy trading.
 from rest_framework import viewsets, status, serializers
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import IsAuthenticated, IsAdminUser
 from rest_framework.views import APIView
 from django.db.models import Sum, Q, Count, F
 from django.utils import timezone
 from datetime import timedelta
 from decimal import Decimal
-from .models import Prosumer, EnergyData, EnergyListing, Transaction, Wallet, WalletTransaction
+from .models import Prosumer, EnergyData, EnergyListing, Transaction, Wallet, WalletTransaction, ProsumerSimulation
 from .serializers import (
     ProsumerSerializer, EnergyDataSerializer, EnergyDataCreateSerializer,
     EnergyListingSerializer, EnergyListingCreateSerializer, TransactionSerializer,
-    WalletSerializer, WalletTransactionSerializer, WalletTopupSerializer
+    WalletSerializer, WalletTransactionSerializer, WalletTopupSerializer,
+    ProsumerSimulationSerializer,
 )
 from backend.apps.blockchain.services.web3_service import get_web3_service
 from backend.apps.blockchain.services.event_listener import BlockchainEventListener
@@ -25,12 +26,18 @@ from backend.services.forecast_service import get_forecast_service
 
 class ProsumerViewSet(viewsets.ReadOnlyModelViewSet):
     """
-    ViewSet for viewing prosumers.
+    ViewSet for viewing prosumers. Returns only the current user's prosumer (user-specific data isolation).
     """
-    queryset = Prosumer.objects.filter(is_active=True).select_related('user')
     serializer_class = ProsumerSerializer
     permission_classes = [IsAuthenticated]
-    
+
+    def get_queryset(self):
+        """Return only the logged-in user's prosumer(s)."""
+        return Prosumer.objects.filter(
+            user=self.request.user,
+            is_active=True
+        ).select_related('user')
+
     @action(detail=False, methods=['get'])
     def current(self, request):
         """Get current user's prosumer profile."""
@@ -104,12 +111,21 @@ class EnergyDataViewSet(viewsets.ModelViewSet):
     
     def get_queryset(self):
         queryset = EnergyData.objects.select_related('prosumer__user').all()
-        
-        # Filter by prosumer if provided
+
+        # User-specific data isolation: only show current user's prosumer data
+        try:
+            prosumer = Prosumer.objects.get(user=self.request.user, is_active=True)
+            queryset = queryset.filter(prosumer=prosumer)
+        except Prosumer.DoesNotExist:
+            return queryset.none()
+
+        # Filter by prosumer_id if provided (must match own prosumer)
         prosumer_id = self.request.query_params.get('prosumer_id', None)
+        if prosumer_id and str(prosumer_id) != str(prosumer.id):
+            return queryset.none()
         if prosumer_id:
             queryset = queryset.filter(prosumer_id=prosumer_id)
-        
+
         # Filter by date range
         start_date = self.request.query_params.get('start_date', None)
         end_date = self.request.query_params.get('end_date', None)
@@ -117,20 +133,46 @@ class EnergyDataViewSet(viewsets.ModelViewSet):
             queryset = queryset.filter(timestamp__gte=start_date)
         if end_date:
             queryset = queryset.filter(timestamp__lte=end_date)
-        
+
         return queryset
     
     def get_serializer_class(self):
         if self.action == 'create':
             return EnergyDataCreateSerializer
         return EnergyDataSerializer
+
+    def perform_create(self, serializer):
+        """Ensure energy data is created only for the current user's prosumer."""
+        try:
+            prosumer = Prosumer.objects.get(user=self.request.user, is_active=True)
+        except Prosumer.DoesNotExist:
+            raise serializers.ValidationError({'error': 'No prosumer profile found.'})
+        serializer.save(prosumer=prosumer)
     
     @action(detail=False, methods=['post'])
     def bulk_create(self, request):
-        """Create multiple energy data entries at once."""
+        """Create multiple energy data entries for current user's prosumer only."""
+        try:
+            prosumer = Prosumer.objects.get(user=request.user, is_active=True)
+        except Prosumer.DoesNotExist:
+            return Response(
+                {'error': 'No prosumer profile found.'},
+                status=status.HTTP_403_FORBIDDEN
+            )
         serializer = EnergyDataCreateSerializer(data=request.data, many=True)
         serializer.is_valid(raise_exception=True)
-        serializer.save()
+        to_create = []
+        for item in serializer.validated_data:
+            gen = item.get('energy_generated', 0)
+            cons = item.get('energy_consumed', 0)
+            to_create.append(EnergyData(
+                prosumer=prosumer,
+                timestamp=item['timestamp'],
+                energy_generated=gen,
+                energy_consumed=cons,
+                energy_surplus=gen - cons,
+            ))
+        EnergyData.objects.bulk_create(to_create)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
     
     @action(detail=False, methods=['get'])
@@ -232,10 +274,23 @@ class EnergyListingViewSet(viewsets.ModelViewSet):
         price_per_kwh = validated.get('price_per_kwh')
         expires_at = validated.get('expires_at')
 
-        # Get latest energy data to check surplus
-        latest_data = EnergyData.objects.filter(
-            prosumer=prosumer
-        ).order_by('-timestamp').first()
+        # Prefer live simulation surplus (matches House card) when available; else use persisted EnergyData
+        current_surplus = None
+        has_live_surplus = False
+        try:
+            from backend.services.live_simulation import get_current_state
+            houses = get_current_state(request.user)
+            live_house = next((h for h in (houses or []) if h.get('house_id') == prosumer.id), None)
+            if live_house is not None and live_house.get('energy_surplus') is not None:
+                current_surplus = Decimal(str(live_house['energy_surplus']))
+                has_live_surplus = True
+        except Exception:
+            pass
+        if current_surplus is None:
+            latest_data = EnergyData.objects.filter(
+                prosumer=prosumer
+            ).order_by('-timestamp').first()
+            current_surplus = latest_data.energy_surplus if latest_data else Decimal('0')
 
         # Get total available from existing active listings
         existing_listings_total = EnergyListing.objects.filter(
@@ -243,19 +298,19 @@ class EnergyListingViewSet(viewsets.ModelViewSet):
             is_active=True
         ).aggregate(total=Sum('available_amount'))['total'] or Decimal('0')
 
-        # Calculate available surplus
-        current_surplus = latest_data.energy_surplus if latest_data else Decimal('0')
         total_available = current_surplus + existing_listings_total
 
-        # Provide helpful error messages (same as previous logic)
-        if not latest_data:
-            raise serializers.ValidationError(
-                {
-                    'error': 'No energy data available. Please run simulation first to generate energy data.',
-                    'current_surplus': 0,
-                    'total_available': 0
-                }
-            )
+        # Require some surplus source (live simulation or persisted EnergyData)
+        if not has_live_surplus:
+            latest_data = EnergyData.objects.filter(prosumer=prosumer).order_by('-timestamp').first()
+            if not latest_data:
+                raise serializers.ValidationError(
+                    {
+                        'error': 'No energy data available. Please run simulation first to generate energy data.',
+                        'current_surplus': 0,
+                        'total_available': 0
+                    }
+                )
 
         if total_available <= 0:
             raise serializers.ValidationError(
@@ -303,7 +358,20 @@ class EnergyListingViewSet(viewsets.ModelViewSet):
         else:
             expires_in_hours = 0
 
-        web3_service = get_web3_service()
+        try:
+            web3_service = get_web3_service()
+        except ConnectionError as e:
+            return Response(
+                {
+                    'error': (
+                        'Blockchain provider is unreachable. Set WEB3_PROVIDER_URL to a working '
+                        'Polygon RPC (e.g. from Alchemy, Infura, or use Amoy testnet). '
+                        'Details: ' + str(e)
+                    ),
+                },
+                status=status.HTTP_503_SERVICE_UNAVAILABLE
+            )
+
         onchain_result = web3_service.create_energy_listing(
             wallet_address=prosumer.wallet_address,
             energy_amount=energy_amount_wei,
@@ -625,10 +693,66 @@ class TradeInvoiceView(APIView):
         return Response(invoice_data)
 
 
+class SimulationCurrentStateView(APIView):
+    """
+    Live simulation state for dashboard. In-memory only; no historical DB change.
+
+    GET /api/simulation/current-state/
+    Returns all houses the user can see with live metrics (energy_generated, energy_consumed,
+    energy_surplus, battery_level, exported_to_grid, imported_from_grid, etc.).
+    """
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        from backend.services.live_simulation import get_current_state
+        houses = get_current_state(request.user)
+        return Response({'houses': houses})
+
+
+class SimulationUpdateHouseView(APIView):
+    """
+    Update editable simulation parameters for one house and recalc current timestep.
+
+    POST /api/simulation/update-house/
+    Body: { "house_id": int, "solar_capacity_kw": float?, "base_load_kw": float?, "battery_capacity_kwh": float? }
+    Returns updated house metrics for that house. Overrides apply only to future steps; no historical DB change.
+    """
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        from backend.services.live_simulation import update_house
+        house_id = request.data.get('house_id')
+        if house_id is None:
+            return Response(
+                {'error': 'house_id is required'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        try:
+            house_id = int(house_id)
+        except (TypeError, ValueError):
+            return Response(
+                {'error': 'house_id must be an integer'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        result = update_house(
+            request.user,
+            house_id,
+            solar_capacity_kw=request.data.get('solar_capacity_kw'),
+            base_load_kw=request.data.get('base_load_kw'),
+            battery_capacity_kwh=request.data.get('battery_capacity_kwh'),
+        )
+        if result is None:
+            return Response(
+                {'error': 'House not found or you are not allowed to edit it.'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+        return Response(result)
+
+
 class WalletView(APIView):
     """
     API endpoint for wallet operations.
-    
+
     GET /api/wallet/ - Get current user's wallet
     """
     permission_classes = [IsAuthenticated]
@@ -722,4 +846,56 @@ class WalletTopupView(APIView):
             'transaction': transaction_serializer.data,
             'message': f'Successfully topped up {amount} tokens via {payment_method} (simulated)'
         }, status=status.HTTP_201_CREATED)
+
+
+class AllDataView(APIView):
+    """
+    Fetch all data from the database (admin only).
+    
+    GET /api/energy/all-data/
+    
+    Returns prosumers, energy_data, listings, transactions, wallets,
+    wallet_transactions, prosumer_simulations, and users (id, username, email only).
+    """
+    permission_classes = [IsAuthenticated, IsAdminUser]
+
+    def get(self, request):
+        from django.contrib.auth.models import User
+        from .serializers import ProsumerSerializer, EnergyDataSerializer, EnergyListingSerializer
+        from .serializers import TransactionSerializer, WalletSerializer, WalletTransactionSerializer
+        from .serializers import ProsumerSimulationSerializer, UserSerializer
+
+        prosumers = Prosumer.objects.select_related('user').all()
+        energy_data = EnergyData.objects.select_related('prosumer__user').all()
+        listings = EnergyListing.objects.select_related('prosumer__user').all()
+        transactions = Transaction.objects.select_related(
+            'listing', 'buyer__user', 'seller__user'
+        ).all()
+        wallets = Wallet.objects.select_related('user').all()
+        wallet_transactions = WalletTransaction.objects.select_related(
+            'wallet__user', 'linked_trade'
+        ).all()
+        simulations = ProsumerSimulation.objects.select_related('prosumer__user').all()
+        users = User.objects.all()
+
+        return Response({
+            'users': UserSerializer(users, many=True).data,
+            'prosumers': ProsumerSerializer(prosumers, many=True).data,
+            'energy_data': EnergyDataSerializer(energy_data, many=True).data,
+            'listings': EnergyListingSerializer(listings, many=True).data,
+            'transactions': TransactionSerializer(transactions, many=True).data,
+            'wallets': WalletSerializer(wallets, many=True).data,
+            'wallet_transactions': WalletTransactionSerializer(wallet_transactions, many=True).data,
+            'prosumer_simulations': ProsumerSimulationSerializer(simulations, many=True).data,
+            'counts': {
+                'users': users.count(),
+                'prosumers': prosumers.count(),
+                'energy_data': energy_data.count(),
+                'listings': listings.count(),
+                'transactions': transactions.count(),
+                'wallets': wallets.count(),
+                'wallet_transactions': wallet_transactions.count(),
+                'prosumer_simulations': simulations.count(),
+            },
+        })
 

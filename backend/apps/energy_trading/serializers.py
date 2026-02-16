@@ -3,7 +3,7 @@ Serializers for energy trading API.
 """
 from rest_framework import serializers
 from django.contrib.auth.models import User
-from .models import Prosumer, EnergyData, EnergyListing, Transaction, Wallet, WalletTransaction
+from .models import Prosumer, EnergyData, EnergyListing, Transaction, Wallet, WalletTransaction, ProsumerSimulation
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -46,6 +46,19 @@ class EnergyDataSerializer(serializers.ModelSerializer):
             'energy_consumed', 'energy_surplus', 'created_at'
         ]
         read_only_fields = ['id', 'created_at']
+
+
+class ProsumerSimulationSerializer(serializers.ModelSerializer):
+    """Serializer for ProsumerSimulation (editable by prosumer only)."""
+    prosumer_id = serializers.IntegerField(source='prosumer.id', read_only=True)
+
+    class Meta:
+        model = ProsumerSimulation
+        fields = [
+            'prosumer_id', 'energy_production', 'energy_consumption',
+            'battery_level', 'selling_price', 'demand_profile', 'updated_at',
+        ]
+        read_only_fields = ['updated_at']
 
 
 class EnergyDataCreateSerializer(serializers.ModelSerializer):

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useQuery, useQueryClient } from 'react-query'
-import { prosumerAPI, energyDataAPI, listingsAPI } from '../services/api'
+import { prosumerAPI, energyDataAPI, listingsAPI, simulationAPI, authAPI } from '../services/api'
 import Header from '../components/layout/Header'
 import EnergyOverview from '../components/dashboard/EnergyOverview'
 import HouseList from '../components/dashboard/HouseList'
@@ -16,9 +16,27 @@ function Dashboard() {
   const [selectedHouseId, setSelectedHouseId] = useState(null)
   const [timeRange, setTimeRange] = useState('7d') // 7d, 30d, 90d
   const [showRequestModal, setShowRequestModal] = useState(false)
+  const [linkWalletLoading, setLinkWalletLoading] = useState(false)
+  const [linkWalletError, setLinkWalletError] = useState('')
+
+  const handleLinkWallet = async () => {
+    setLinkWalletError('')
+    setLinkWalletLoading(true)
+    try {
+      await authAPI.linkWallet()
+      queryClient.invalidateQueries('prosumerCurrent')
+      queryClient.invalidateQueries('currentProsumer')
+    } catch (err) {
+      setLinkWalletError(err.response?.data?.error || err.message || 'Failed to link wallet')
+    } finally {
+      setLinkWalletLoading(false)
+    }
+  }
 
   const handleRefresh = () => {
     queryClient.invalidateQueries('prosumers')
+    queryClient.invalidateQueries('prosumerCurrent')
+    queryClient.invalidateQueries('simulationCurrentState')
     queryClient.invalidateQueries('energyData')
     queryClient.invalidateQueries('listings')
     queryClient.invalidateQueries('transactions')
@@ -26,19 +44,33 @@ function Dashboard() {
     queryClient.invalidateQueries('wallet-transactions')
   }
 
-  // Fetch prosumers (houses)
-  // REAL-TIME UPDATES: Using lightweight conditional polling approach (NO fixed polling intervals)
-  // Data refreshes on:
-  // 1. Window focus (refetchOnWindowFocus: true)
-  // 2. After mutations (trade execution, listing creation) via queryClient.invalidateQueries
-  // 3. Manual refetch (user action)
-  // This approach is more efficient than fixed polling and provides near real-time updates
+  // Live simulation state for house cards (auto-refresh every 8s)
+  const { data: simulationState } = useQuery(
+    'simulationCurrentState',
+    () => simulationAPI.getCurrentState(),
+    {
+      refetchOnWindowFocus: true,
+      refetchInterval: 8000,
+      staleTime: 4000,
+    }
+  )
+  const liveHouses = simulationState?.houses ?? []
+
+  // Fetch current user's prosumer (API returns only logged-in user's data)
+  const { data: currentProsumer } = useQuery(
+    'prosumerCurrent',
+    () => prosumerAPI.getCurrent(),
+    { refetchOnWindowFocus: true }
+  )
+  const currentProsumerId = currentProsumer?.id ?? null
+
+  // Fetch prosumers (houses) - backend returns only current user's prosumer
   const { data: prosumersData, isLoading: prosumersLoading } = useQuery(
     'prosumers',
     () => prosumerAPI.getAll(),
     {
-      refetchOnWindowFocus: true, // Refresh when user returns to tab
-      staleTime: 15000, // 15 seconds - refresh sooner after simulation runs
+      refetchOnWindowFocus: true,
+      staleTime: 15000,
     }
   )
 
@@ -84,11 +116,35 @@ function Dashboard() {
   const selectedHouse = prosumersData?.results?.find(
     (p) => p.id === selectedHouseId
   )
+  const isOwnProsumer = currentProsumerId != null && selectedHouseId === currentProsumerId
+
+  const needsWallet = currentProsumer && !currentProsumer.wallet_address
 
   return (
     <div className="min-h-screen bg-gray-50">
       <Header />
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {needsWallet && (
+          <div className="mb-4 p-4 bg-amber-50 border border-amber-200 rounded-lg">
+            <p className="text-amber-800 font-medium">
+              Link your blockchain wallet to create energy listings and request energy.
+            </p>
+            <p className="text-amber-700 text-sm mt-1">
+              Connect MetaMask and sign the message to associate your wallet with this account.
+            </p>
+            {linkWalletError && (
+              <p className="text-red-600 text-sm mt-2">{linkWalletError}</p>
+            )}
+            <button
+              type="button"
+              onClick={handleLinkWallet}
+              disabled={linkWalletLoading}
+              className="mt-3 px-4 py-2 bg-amber-600 text-white text-sm font-medium rounded-md hover:bg-amber-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-amber-500 disabled:opacity-50"
+            >
+              {linkWalletLoading ? 'Linking...' : 'Connect MetaMask & link wallet'}
+            </button>
+          </div>
+        )}
         <div className="flex justify-between items-center mb-4">
           <h1 className="text-2xl font-bold text-gray-900">Dashboard</h1>
           <button
@@ -98,6 +154,7 @@ function Dashboard() {
             Refresh Data
           </button>
         </div>
+        {/* User-specific: no admin/global controls; editable form only for own prosumer */}
         {/* Stats Cards */}
         <StatsCards prosumers={prosumersData?.results || []} />
 
@@ -109,6 +166,8 @@ function Dashboard() {
               selectedHouseId={selectedHouseId}
               onSelectHouse={setSelectedHouseId}
               loading={prosumersLoading}
+              liveHouses={liveHouses}
+              onEditHouse={true}
             />
             <ListingPanel
               listings={listingsData?.results || []}

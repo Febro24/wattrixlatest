@@ -4,9 +4,13 @@ Main script to run Wattrix energy trading simulation.
 
 Usage:
     python run_simulation.py [--days DAYS] [--houses NUM_HOUSES] [--output OUTPUT_FILE]
+
+Weather mode: set USE_REAL_WEATHER=true to use NASA POWER + Open-Meteo; otherwise synthetic.
+Optional: WATTRIX_DEFAULT_LATITUDE, WATTRIX_DEFAULT_LONGITUDE for location.
 """
 import argparse
 import logging
+import os
 import sys
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -65,13 +69,32 @@ def main():
     parser.add_argument(
         '--persist-to-backend',
         action='store_true',
-        help='Automatically persist simulation data to backend database'
+        default=True,
+        help='Persist simulation data to backend database (default: True)'
+    )
+    parser.add_argument(
+        '--no-persist-to-backend',
+        action='store_false',
+        dest='persist_to_backend',
+        help='Disable persisting simulation data to backend'
     )
     parser.add_argument(
         '--auto-create-listings',
         action='store_true',
         default=True,
         help='Automatically create listings for prosumers with surplus (default: True)'
+    )
+    parser.add_argument(
+        '--lat',
+        type=float,
+        default=None,
+        help='Default latitude for weather (default: from WATTRIX_DEFAULT_LATITUDE or 40.0)'
+    )
+    parser.add_argument(
+        '--lon',
+        type=float,
+        default=None,
+        help='Default longitude for weather (default: from WATTRIX_DEFAULT_LONGITUDE or -3.7)'
     )
     
     args = parser.parse_args()
@@ -114,18 +137,42 @@ def main():
     
     end_date = start_date + timedelta(days=args.days)
     
+    # Default location (env or args or built-in)
+    default_lat = args.lat
+    if default_lat is None and os.environ.get('WATTRIX_DEFAULT_LATITUDE'):
+        try:
+            default_lat = float(os.environ['WATTRIX_DEFAULT_LATITUDE'])
+        except ValueError:
+            pass
+    if default_lat is None:
+        default_lat = 40.0
+    default_lon = args.lon
+    if default_lon is None and os.environ.get('WATTRIX_DEFAULT_LONGITUDE'):
+        try:
+            default_lon = float(os.environ['WATTRIX_DEFAULT_LONGITUDE'])
+        except ValueError:
+            pass
+    if default_lon is None:
+        default_lon = -3.7
+
+    use_real = os.environ.get('USE_REAL_WEATHER', 'false').strip().lower() in ('true', '1', 'yes')
+    logger.info(f"Weather mode: {'real (NASA POWER + Open-Meteo)' if use_real else 'synthetic'}")
+
     # Create simulation engine
     logger.info(f"Initializing simulation engine...")
     logger.info(f"  Start date: {start_date.strftime('%Y-%m-%d')}")
     logger.info(f"  End date: {end_date.strftime('%Y-%m-%d')}")
     logger.info(f"  Duration: {args.days} days")
+    logger.info(f"  Location: ({default_lat}, {default_lon})")
     
     engine = SimulationEngine(
         houses=houses,
         weather_generator=weather_generator,
         start_date=start_date,
         end_date=end_date,
-        timestep_hours=1
+        timestep_hours=1,
+        default_latitude=default_lat,
+        default_longitude=default_lon
     )
     
     # Run simulation

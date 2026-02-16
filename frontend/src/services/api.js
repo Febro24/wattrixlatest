@@ -12,12 +12,15 @@ const api = axios.create({
   },
 })
 
-// Request interceptor to add auth token
+// Request interceptor: JWT (Bearer) preferred, fallback to Token for legacy
 api.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('auth_token')
-    if (token) {
-      config.headers.Authorization = `Token ${token}`
+    const jwtToken = localStorage.getItem('jwt_token')
+    const authToken = localStorage.getItem('auth_token')
+    if (jwtToken) {
+      config.headers.Authorization = `Bearer ${jwtToken}`
+    } else if (authToken) {
+      config.headers.Authorization = `Token ${authToken}`
     }
     return config
   },
@@ -31,8 +34,9 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
-      // Handle unauthorized - clear token and redirect to login
+      // Handle unauthorized - clear tokens and redirect to login
       localStorage.removeItem('auth_token')
+      localStorage.removeItem('jwt_token')
       window.location.href = '/login'
     }
     return Promise.reject(error)
@@ -50,29 +54,82 @@ export const authAPI = {
     })
     if (response.data.token) {
       localStorage.setItem('auth_token', response.data.token)
+      localStorage.removeItem('jwt_token')
     }
     return response.data
   },
 
-  signup: async (username, email, password, houseAddress) => {
-    const response = await api.post(API_ENDPOINTS.AUTH_SIGNUP, {
+  loginWithMetaMask: async () => {
+    const { data: { message } } = await api.get(API_ENDPOINTS.AUTH_METAMASK_MESSAGE)
+    const ethereum = window.ethereum
+    if (!ethereum) {
+      throw new Error('MetaMask is not installed')
+    }
+    const accounts = await ethereum.request({ method: 'eth_requestAccounts' })
+    const walletAddress = accounts[0]
+    const signature = await ethereum.request({
+      method: 'personal_sign',
+      params: [message, walletAddress],
+    })
+    const response = await api.post(API_ENDPOINTS.AUTH_METAMASK_LOGIN, {
+      wallet_address: walletAddress,
+      message,
+      signature,
+    })
+    if (response.data.token) {
+      localStorage.setItem('jwt_token', response.data.token)
+      localStorage.removeItem('auth_token')
+    }
+    return response.data
+  },
+
+  signup: async (username, email, password, houseAddress, walletAddress = null) => {
+    const payload = {
       username,
       email,
       password,
       house_address: houseAddress,
-    })
+    }
+    if (walletAddress) payload.wallet_address = walletAddress
+    const response = await api.post(API_ENDPOINTS.AUTH_SIGNUP, payload)
     if (response.data.token) {
       localStorage.setItem('auth_token', response.data.token)
+      localStorage.removeItem('jwt_token')
     }
+    return response.data
+  },
+
+  /**
+   * Link a blockchain wallet to the current user's prosumer (for accounts created without a wallet).
+   * Requires MetaMask: requests account, gets message from backend, signs, then POSTs to link-wallet.
+   */
+  linkWallet: async () => {
+    const { data: { message } } = await api.get(API_ENDPOINTS.AUTH_METAMASK_MESSAGE)
+    const ethereum = window.ethereum
+    if (!ethereum) {
+      throw new Error('MetaMask is not installed. Install the MetaMask extension to link your wallet.')
+    }
+    const accounts = await ethereum.request({ method: 'eth_requestAccounts' })
+    const walletAddress = accounts[0]
+    const signature = await ethereum.request({
+      method: 'personal_sign',
+      params: [message, walletAddress],
+    })
+    const response = await api.post(API_ENDPOINTS.AUTH_LINK_WALLET, {
+      wallet_address: walletAddress,
+      message,
+      signature,
+    })
     return response.data
   },
 
   logout: () => {
     localStorage.removeItem('auth_token')
+    localStorage.removeItem('jwt_token')
   },
 
   isAuthenticated: () => {
-    return !!localStorage.getItem('auth_token')
+    return !!(localStorage.getItem('auth_token') || localStorage.getItem('jwt_token'))
   },
 }
 
@@ -228,6 +285,36 @@ export const walletAPI = {
       amount,
       payment_method: paymentMethod,
     })
+    return response.data
+  },
+}
+
+/**
+ * Simulation API (live state and update-house for dashboard)
+ */
+export const simulationAPI = {
+  /** Live simulation state: all houses with current-step metrics (for dashboard) */
+  getCurrentState: async () => {
+    const response = await api.get(API_ENDPOINTS.SIMULATION_CURRENT_STATE)
+    return response.data
+  },
+
+  /** Update house params and get updated metrics (solar_capacity_kw, base_load_kw, battery_capacity_kwh) */
+  updateHouse: async (houseId, data) => {
+    const response = await api.post(API_ENDPOINTS.SIMULATION_UPDATE_HOUSE, {
+      house_id: houseId,
+      ...data,
+    })
+    return response.data
+  },
+}
+
+/**
+ * Admin API - fetch all database data (requires admin user)
+ */
+export const adminAPI = {
+  getAllData: async () => {
+    const response = await api.get(API_ENDPOINTS.ALL_DATA)
     return response.data
   },
 }

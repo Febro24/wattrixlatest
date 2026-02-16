@@ -137,3 +137,27 @@ def create_house_from_profile(profile: dict) -> SmartHouse:
     
     return house
 
+
+def create_houses_for_prosumers(prosumer_list: list) -> list:
+    """
+    Create SmartHouse instances for a list of prosumers (e.g. from backend DB).
+    Uses default profiles by index; does not modify house_profiles.py.
+    
+    Args:
+        prosumer_list: List of dicts with 'id' and 'house_address' (e.g. from Prosumer serializer).
+        
+    Returns:
+        List of SmartHouse instances (house_id = prosumer id).
+    """
+    profiles = create_house_profiles()
+    houses = []
+    for i, prosumer in enumerate(prosumer_list):
+        pid = prosumer.get('id') or prosumer.get('prosumer_id')
+        address = prosumer.get('house_address', '') or f"House {pid}"
+        profile_index = (pid - 1) % len(profiles) if isinstance(pid, int) else i % len(profiles)
+        profile = profiles[profile_index].copy()
+        profile['house_id'] = pid
+        profile['house_address'] = address
+        houses.append(create_house_from_profile(profile))
+    return houses
+

@@ -7,7 +7,7 @@ from .views import (
     ProsumerViewSet, EnergyDataViewSet,
     EnergyListingViewSet, TransactionViewSet,
     EnergyRequestView, WalletView, WalletTransactionListView, WalletTopupView,
-    TradeInvoiceView
+    TradeInvoiceView, AllDataView
 )
 
 router = DefaultRouter()
@@ -17,6 +17,7 @@ router.register(r'listings', EnergyListingViewSet, basename='listing')
 router.register(r'transactions', TransactionViewSet, basename='transaction')
 
 urlpatterns = [
+    path('all-data/', AllDataView.as_view(), name='all-data'),
     path('request/', EnergyRequestView.as_view(), name='energy-request'),
     path('listings/current-price/', EnergyListingViewSet.as_view({'get': 'current_price'}), name='current-price'),
     path('wallet/', WalletView.as_view(), name='wallet'),

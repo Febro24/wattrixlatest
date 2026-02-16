@@ -7,6 +7,10 @@ from django.conf import settings
 from django.conf.urls.static import static
 from drf_yasg.views import get_schema_view
 from drf_yasg import openapi
+from backend.apps.energy_trading.views import (
+    SimulationCurrentStateView,
+    SimulationUpdateHouseView,
+)
 
 schema_view = get_schema_view(
     openapi.Info(
@@ -30,6 +34,8 @@ urlpatterns = [
     
     # API Endpoints
     path('api/users/', include('backend.apps.users.urls')),
+    path('api/simulation/current-state/', SimulationCurrentStateView.as_view(), name='simulation-current-state'),
+    path('api/simulation/update-house/', SimulationUpdateHouseView.as_view(), name='simulation-update-house'),
     path('api/energy/', include('backend.apps.energy_trading.urls')),
     path('api/blockchain/', include('backend.apps.blockchain.urls')),
     path('api/marketplace/', include('backend.apps.marketplace.urls')),

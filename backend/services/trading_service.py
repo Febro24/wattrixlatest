@@ -56,9 +56,11 @@ class TradingService:
         Returns:
             List of eligible sellers with their listings, sorted by price (lowest first)
         """
-        # Get active listings with price <= max_price
+        # Get active listings with price <= max_price that are linked to the blockchain
+        # (Listings without blockchain_listing_id are from simulation/mirror only and cannot be traded on-chain.)
         active_listings = EnergyListing.objects.filter(
             is_active=True,
+            blockchain_listing_id__isnull=False,
             available_amount__gte=required_units,
             price_per_kwh__lte=max_price_per_kwh
         ).select_related('prosumer', 'prosumer__user')

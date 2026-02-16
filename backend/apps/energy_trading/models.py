@@ -96,6 +96,70 @@ class EnergyData(models.Model):
         return f"{self.prosumer.user.username} - {self.timestamp}"
 
 
+class ProsumerSimulation(models.Model):
+    """
+    User-editable simulation parameters per prosumer.
+    Each prosumer can edit only their own record (enforced in API).
+    Used for simulation inputs; blockchain and global pricing are read-only.
+    """
+    DEMAND_PROFILE_CHOICES = [
+        ('residential', 'Residential'),
+        ('commercial', 'Commercial'),
+        ('industrial', 'Industrial'),
+        ('energy_efficient', 'Energy Efficient'),
+        ('high_consumption', 'High Consumption'),
+    ]
+
+    prosumer = models.OneToOneField(
+        Prosumer,
+        on_delete=models.CASCADE,
+        related_name='simulation',
+        primary_key=True,
+    )
+    energy_production = models.DecimalField(
+        max_digits=12,
+        decimal_places=3,
+        default=0,
+        validators=[MinValueValidator(0)],
+        help_text="Energy production in kWh (editable by prosumer)",
+    )
+    energy_consumption = models.DecimalField(
+        max_digits=12,
+        decimal_places=3,
+        default=0,
+        validators=[MinValueValidator(0)],
+        help_text="Energy consumption in kWh (editable by prosumer)",
+    )
+    battery_level = models.DecimalField(
+        max_digits=12,
+        decimal_places=3,
+        default=0,
+        validators=[MinValueValidator(0)],
+        help_text="Battery level in kWh (editable by prosumer)",
+    )
+    selling_price = models.DecimalField(
+        max_digits=20,
+        decimal_places=0,
+        default=0,
+        validators=[MinValueValidator(0)],
+        help_text="Selling price per kWh in wei (editable by prosumer)",
+    )
+    demand_profile = models.CharField(
+        max_length=32,
+        choices=DEMAND_PROFILE_CHOICES,
+        default='residential',
+        help_text="Demand profile: residential, commercial, etc.",
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Prosumer simulation"
+        verbose_name_plural = "Prosumer simulations"
+
+    def __str__(self):
+        return f"Simulation for Prosumer {self.prosumer_id}"
+
+
 class EnergyListing(models.Model):
     """
     Represents an energy listing on the marketplace.

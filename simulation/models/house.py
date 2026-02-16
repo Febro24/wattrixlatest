@@ -270,7 +270,8 @@ class SmartHouse:
         solar_radiation: float,
         temperature: float,
         cloud_coverage: float = 0.0,
-        occupancy: bool = True
+        occupancy: bool = True,
+        update_state: bool = True
     ) -> Dict:
         """
         Simulate one timestep (1 hour) for the house.
@@ -281,6 +282,7 @@ class SmartHouse:
             temperature: Ambient temperature in Celsius
             cloud_coverage: Cloud coverage (0-1)
             occupancy: Whether house is occupied
+            update_state: If True, update battery_soc and totals; if False, compute only (for read-only live view).
             
         Returns:
             Dictionary with energy data for this timestep
@@ -299,6 +301,9 @@ class SmartHouse:
         # Calculate net energy (generation - consumption)
         net_energy_kwh = generation_kwh - consumption_kwh
         
+        # Use current battery state for this step (we may not persist it if update_state=False)
+        battery_soc = self.battery_soc
+        
         # Handle battery (if present)
         battery_charged = 0.0
         battery_discharged = 0.0
@@ -308,43 +313,33 @@ class SmartHouse:
         if self.battery_capacity_kwh > 0:
             # Surplus: charge battery or export
             if net_energy_kwh > 0:
-                # Charge battery first
-                available_capacity = self.battery_capacity_kwh - self.battery_soc
+                available_capacity = self.battery_capacity_kwh - battery_soc
                 charge_amount = min(net_energy_kwh * self.battery_efficiency, available_capacity)
-                self.battery_soc += charge_amount
+                battery_soc += charge_amount
                 battery_charged = charge_amount
-                
-                # Remaining surplus exported to grid
                 exported_kwh = net_energy_kwh - (charge_amount / self.battery_efficiency)
-            
-            # Deficit: discharge battery or import
             elif net_energy_kwh < 0:
                 energy_needed = abs(net_energy_kwh)
-                
-                # Discharge battery if available
-                if self.battery_soc > 0:
-                    discharge_amount = min(energy_needed / self.battery_efficiency, self.battery_soc)
-                    self.battery_soc -= discharge_amount
+                if battery_soc > 0:
+                    discharge_amount = min(energy_needed / self.battery_efficiency, battery_soc)
+                    battery_soc -= discharge_amount
                     battery_discharged = discharge_amount * self.battery_efficiency
                     energy_needed -= battery_discharged
-                
-                # Remaining deficit imported from grid
                 if energy_needed > 0:
                     imported_kwh = energy_needed
         else:
-            # No battery: direct grid interaction
             if net_energy_kwh > 0:
                 exported_kwh = net_energy_kwh
             else:
                 imported_kwh = abs(net_energy_kwh)
         
-        # Update statistics
-        self.total_generated += generation_kwh
-        self.total_consumed += consumption_kwh
-        self.total_exported += exported_kwh
-        self.total_imported += imported_kwh
+        if update_state:
+            self.battery_soc = battery_soc
+            self.total_generated += generation_kwh
+            self.total_consumed += consumption_kwh
+            self.total_exported += exported_kwh
+            self.total_imported += imported_kwh
         
-        # Prepare output data
         return {
             'house_id': self.house_id,
             'house_address': self.house_address,
@@ -354,7 +349,7 @@ class SmartHouse:
             'energy_surplus': round(generation_kwh - consumption_kwh, 3),
             'exported_to_grid': round(exported_kwh, 3),
             'imported_from_grid': round(imported_kwh, 3),
-            'battery_soc': round(self.battery_soc, 3),
+            'battery_soc': round(battery_soc, 3),
             'battery_charged': round(battery_charged, 3),
             'battery_discharged': round(battery_discharged, 3),
             'solar_radiation': round(solar_radiation, 2),

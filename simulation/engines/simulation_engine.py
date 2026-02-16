@@ -16,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from models.house import SmartHouse
 from engines.weather_generator import WeatherGenerator
+import weather_adapter
 
 logger = logging.getLogger(__name__)
 
@@ -31,7 +32,9 @@ class SimulationEngine:
         weather_generator: Optional[WeatherGenerator] = None,
         start_date: Optional[datetime] = None,
         end_date: Optional[datetime] = None,
-        timestep_hours: int = 1
+        timestep_hours: int = 1,
+        default_latitude: Optional[float] = None,
+        default_longitude: Optional[float] = None
     ):
         """
         Initialize simulation engine.
@@ -42,10 +45,14 @@ class SimulationEngine:
             start_date: Simulation start date (default: today)
             end_date: Simulation end date (default: 30 days from start)
             timestep_hours: Time step in hours (default: 1)
+            default_latitude: Latitude for weather (real API or synthetic). Default 40.0
+            default_longitude: Longitude for weather (real API). Default -3.7
         """
         self.houses = houses
         self.weather_generator = weather_generator or WeatherGenerator()
         self.timestep_hours = timestep_hours
+        self.default_latitude = default_latitude if default_latitude is not None else 40.0
+        self.default_longitude = default_longitude if default_longitude is not None else -3.7
         
         # Set default dates if not provided
         if start_date is None:
@@ -58,6 +65,71 @@ class SimulationEngine:
         
         # Simulation data storage
         self.simulation_data = []
+        
+        # In-memory overrides per house_id (solar_capacity_kw, base_load_kw, battery_capacity_kwh).
+        # Applied on top of profile; used for real-time editable UI without modifying stored profiles.
+        self.house_overrides = {}
+    
+    def set_house_override(self, house_id: int, **kwargs) -> None:
+        """
+        Set or update override parameters for a house. Only provided keys are updated.
+        Keys: solar_capacity_kw, base_load_kw, battery_capacity_kwh.
+        """
+        if house_id not in self.house_overrides:
+            self.house_overrides[house_id] = {}
+        allowed = {'solar_capacity_kw', 'base_load_kw', 'battery_capacity_kwh'}
+        for k, v in kwargs.items():
+            if k in allowed and v is not None:
+                self.house_overrides[house_id][k] = float(v)
+    
+    def apply_overrides(self) -> None:
+        """Apply house_overrides to the corresponding SmartHouse instances."""
+        for house in self.houses:
+            o = self.house_overrides.get(house.house_id, {})
+            if 'solar_capacity_kw' in o:
+                house.solar_panel.capacity_kw = o['solar_capacity_kw']
+            if 'base_load_kw' in o:
+                house.consumption_profile.base_load_kw = o['base_load_kw']
+            if 'battery_capacity_kwh' in o:
+                house.battery_capacity_kwh = o['battery_capacity_kwh']
+        
+    def run_single_timestep(
+        self,
+        timestamp: Optional[datetime] = None,
+        update_state: bool = False
+    ) -> List[Dict]:
+        """
+        Run one timestep for all houses at the given timestamp (default: now).
+        Use update_state=False for read-only live view (e.g. GET current-state).
+        Returns list of house data dicts for this timestep.
+        """
+        if timestamp is None:
+            timestamp = datetime.now()
+        self.apply_overrides()
+        weather = weather_adapter.get_weather(
+            timestamp,
+            self.default_latitude,
+            self.default_longitude,
+            synthetic_generator=self.weather_generator,
+        )
+        occupancy = self._determine_occupancy(timestamp)
+        result = []
+        for house in self.houses:
+            house_data = house.simulate_timestep(
+                timestamp=timestamp,
+                solar_radiation=weather['solar_radiation'],
+                temperature=weather['temperature'],
+                cloud_coverage=weather['cloud_coverage'],
+                occupancy=occupancy,
+                update_state=update_state
+            )
+            house_data.update({
+                'temperature': weather['temperature'],
+                'solar_radiation': weather['solar_radiation'],
+                'cloud_coverage': weather['cloud_coverage'],
+            })
+            result.append(house_data)
+        return result
         
     def run_simulation(self, save_intermediate: bool = False) -> List[Dict]:
         """
@@ -79,8 +151,13 @@ class SimulationEngine:
         while current_date < self.end_date:
             timestep_count += 1
             
-            # Generate weather for this timestep
-            weather = self.weather_generator.generate_weather(current_date)
+            # Generate weather for this timestep (adapter: real API or synthetic)
+            weather = weather_adapter.get_weather(
+                current_date,
+                self.default_latitude,
+                self.default_longitude,
+                synthetic_generator=self.weather_generator,
+            )
             
             # Simulate each house
             for house in self.houses:

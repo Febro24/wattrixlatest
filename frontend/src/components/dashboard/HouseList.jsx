@@ -1,42 +1,78 @@
+import { useState } from 'react'
 import { useQuery } from 'react-query'
 import { prosumerAPI } from '../../services/api'
+import SimulationEditHouseModal from './SimulationEditHouseModal'
 
-function HouseCard({ house, isSelected, onSelect }) {
-  // NOTE: Removed fixed refetchInterval - stats refresh on window focus or after mutations
+function HouseCard({ house, isSelected, onSelect, liveMetrics, onEdit }) {
   const { data: stats } = useQuery(
     ['prosumerStats', house.id],
     () => prosumerAPI.getStats(house.id),
-    {
-      refetchOnWindowFocus: true,
-      staleTime: 60000, // Consider data fresh for 60 seconds
-    }
+    { refetchOnWindowFocus: true, staleTime: 60000 }
   )
+
+  const live = liveMetrics
 
   return (
     <div
-      onClick={() => onSelect(house.id)}
-      className={`bg-white rounded-lg shadow p-4 cursor-pointer transition-all ${
-        isSelected
-          ? 'ring-2 ring-primary-500 border-primary-500'
-          : 'hover:shadow-md'
+      className={`bg-white rounded-lg shadow p-4 transition-all ${
+        isSelected ? 'ring-2 ring-primary-500 border-primary-500' : 'hover:shadow-md'
       }`}
     >
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between cursor-pointer" onClick={() => onSelect(house.id)}>
         <div className="flex-1">
-          <h3 className="text-lg font-semibold text-gray-900">
-            House {house.id}
-          </h3>
+          <h3 className="text-lg font-semibold text-gray-900">House {house.id}</h3>
           <p className="text-sm text-gray-500 truncate">{house.house_address}</p>
         </div>
         <div
-          className={`w-3 h-3 rounded-full ${
-            house.is_active ? 'bg-green-500' : 'bg-gray-400'
-          }`}
+          className={`w-3 h-3 rounded-full ${house.is_active ? 'bg-green-500' : 'bg-gray-400'}`}
           title={house.is_active ? 'Active' : 'Inactive'}
         />
       </div>
 
-      {stats && (
+      {/* Live simulation metrics (current timestep) */}
+      {live && (
+        <div className="mt-4 grid grid-cols-2 gap-2 text-sm">
+          <div>
+            <p className="text-gray-600">Generated</p>
+            <p className="font-semibold text-green-600">
+              {parseFloat(live.energy_generated ?? 0).toFixed(2)} kWh
+            </p>
+          </div>
+          <div>
+            <p className="text-gray-600">Consumed</p>
+            <p className="font-semibold text-orange-600">
+              {parseFloat(live.energy_consumed ?? 0).toFixed(2)} kWh
+            </p>
+          </div>
+          <div>
+            <p className="text-gray-600">Surplus</p>
+            <p className="font-semibold text-gray-800">
+              {parseFloat(live.energy_surplus ?? 0).toFixed(2)} kWh
+            </p>
+          </div>
+          <div>
+            <p className="text-gray-600">Battery</p>
+            <p className="font-semibold text-blue-600">
+              {parseFloat(live.battery_level ?? 0).toFixed(2)} kWh
+            </p>
+          </div>
+          <div>
+            <p className="text-gray-600">Exported</p>
+            <p className="font-semibold text-emerald-600">
+              {parseFloat(live.exported_to_grid ?? 0).toFixed(2)} kWh
+            </p>
+          </div>
+          <div>
+            <p className="text-gray-600">Imported</p>
+            <p className="font-semibold text-purple-600">
+              {parseFloat(live.imported_from_grid ?? 0).toFixed(2)} kWh
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Fallback to DB stats when live state not yet loaded */}
+      {!live && stats && (
         <div className="mt-4 grid grid-cols-2 gap-2 text-sm">
           <div>
             <p className="text-gray-600">Generated</p>
@@ -64,11 +100,26 @@ function HouseCard({ house, isSelected, onSelect }) {
           </div>
         </div>
       )}
+
+      {onEdit && (
+        <button
+          type="button"
+          onClick={(e) => { e.stopPropagation(); onEdit(house) }}
+          className="mt-3 w-full px-3 py-1.5 text-sm font-medium text-primary-600 border border-primary-500 rounded-md hover:bg-primary-50"
+        >
+          Edit simulation
+        </button>
+      )}
     </div>
   )
 }
 
-function HouseList({ prosumers, selectedHouseId, onSelectHouse, loading }) {
+function HouseList({ prosumers, selectedHouseId, onSelectHouse, loading, liveHouses = [], onEditHouse }) {
+  const [editHouse, setEditHouse] = useState(null)
+  const editHouseLive = editHouse
+    ? liveHouses.find((h) => h.house_id === editHouse.id)
+    : null
+
   if (loading) {
     return (
       <div className="bg-white rounded-lg shadow p-6">
@@ -92,9 +143,18 @@ function HouseList({ prosumers, selectedHouseId, onSelectHouse, loading }) {
             house={house}
             isSelected={house.id === selectedHouseId}
             onSelect={onSelectHouse}
+            liveMetrics={liveHouses.find((h) => h.house_id === house.id)}
+            onEdit={onEditHouse != null ? setEditHouse : undefined}
           />
         ))}
       </div>
+      <SimulationEditHouseModal
+        isOpen={editHouse != null}
+        onClose={() => setEditHouse(null)}
+        house={editHouse}
+        liveMetrics={editHouseLive}
+        onSuccess={() => setEditHouse(null)}
+      />
     </div>
   )
 }

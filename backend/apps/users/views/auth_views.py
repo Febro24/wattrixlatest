@@ -1,14 +1,24 @@
 """
 Authentication views for user signup and login.
+
+- signup: username/password + house_address → creates User, Prosumer, Wallet; returns token.
+- login_metamask: wallet_address + message + signature → verify signature, issue JWT.
+- link_wallet: (authenticated) wallet_address + message + signature → verify and set prosumer.wallet_address.
 """
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.authtoken.models import Token
 from django.contrib.auth.models import User
 from django.db import transaction
 from backend.apps.energy_trading.models import Prosumer, Wallet
+from backend.apps.users.auth.jwt_auth import issue_jwt
+from backend.apps.users.auth.wallet_verify import (
+    verify_signature,
+    is_message_fresh,
+    build_login_message,
+)
 
 
 @api_view(['POST'])
@@ -29,14 +39,21 @@ def signup(request):
     }
     """
     username = request.data.get('username')
-    email = request.data.get('email')
+    email = (request.data.get('email') or '').strip()
     password = request.data.get('password')
     house_address = request.data.get('house_address')
+    wallet_address = (request.data.get('wallet_address') or '').strip() or None
     
     # Validate required fields
     if not username or not password:
         return Response(
             {'error': 'Username and password are required'},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    if not email:
+        return Response(
+            {'error': 'Email is required'},
             status=status.HTTP_400_BAD_REQUEST
         )
     
@@ -53,8 +70,8 @@ def signup(request):
             status=status.HTTP_400_BAD_REQUEST
         )
     
-    # Check if email already exists (if provided)
-    if email and User.objects.filter(email=email).exists():
+    # Check if email already exists
+    if User.objects.filter(email=email).exists():
         return Response(
             {'error': 'Email already exists'},
             status=status.HTTP_400_BAD_REQUEST
@@ -66,7 +83,7 @@ def signup(request):
             # Create user
             user = User.objects.create_user(
                 username=username,
-                email=email or f"{username}@wattrix.local",
+                email=email,
                 password=password,
                 is_active=True
             )
@@ -75,6 +92,7 @@ def signup(request):
             prosumer = Prosumer.objects.create(
                 user=user,
                 house_address=house_address,
+                wallet_address=wallet_address,
                 is_active=True
             )
             
@@ -100,3 +118,152 @@ def signup(request):
             {'error': f'Failed to create account: {str(e)}'},
             status=status.HTTP_500_INTERNAL_SERVER_ERROR
         )
+
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def login_metamask(request):
+    """
+    Login via MetaMask wallet signature.
+
+    POST /api/users/login/metamask/
+    Body: {
+        "wallet_address": "0x...",
+        "message": "Login to Wattrix\\nTimestamp: ...",
+        "signature": "0x..."
+    }
+    Backend verifies that signature was produced by wallet_address for message,
+    then finds Prosumer with that wallet_address and issues JWT.
+    """
+    wallet_address = (request.data.get('wallet_address') or '').strip()
+    message = request.data.get('message') or ''
+    signature = request.data.get('signature') or ''
+
+    if not wallet_address or not message or not signature:
+        return Response(
+            {'error': 'wallet_address, message, and signature are required'},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    if not is_message_fresh(message):
+        return Response(
+            {'error': 'Login message expired. Please sign again.'},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    if not verify_signature(wallet_address, message, signature):
+        return Response(
+            {'error': 'Invalid signature. Wallet address does not match signature.'},
+            status=status.HTTP_401_UNAUTHORIZED
+        )
+
+    # Normalize for lookup
+    addr_lower = wallet_address.lower()
+    if not addr_lower.startswith('0x'):
+        addr_lower = '0x' + addr_lower
+
+    try:
+        prosumer = Prosumer.objects.select_related('user').get(
+            wallet_address__iexact=addr_lower,
+            is_active=True
+        )
+    except Prosumer.DoesNotExist:
+        return Response(
+            {
+                'error': 'No account linked to this wallet. Please sign up first and link your wallet address.',
+                'wallet_address': addr_lower,
+            },
+            status=status.HTTP_404_NOT_FOUND
+        )
+
+    user = prosumer.user
+    if not user.is_active:
+        return Response(
+            {'error': 'Account is disabled.'},
+            status=status.HTTP_403_FORBIDDEN
+        )
+
+    token = issue_jwt(user, prosumer.id, prosumer.wallet_address)
+    return Response({
+        'token': token,
+        'user_id': user.id,
+        'username': user.username,
+        'prosumer_id': prosumer.id,
+        'wallet_address': prosumer.wallet_address or addr_lower,
+        'role': 'prosumer',
+    })
+
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def metamask_message(request):
+    """
+    Get the message to sign for MetaMask login (for replay protection).
+    GET /api/users/login/metamask/message/
+    Returns: { "message": "Login to Wattrix\\nTimestamp: ..." }
+    """
+    message = build_login_message()
+    return Response({'message': message})
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def link_wallet(request):
+    """
+    Link a blockchain wallet to the current user's prosumer (for existing accounts
+    that signed up without a wallet). Requires signature verification.
+
+    POST /api/users/link-wallet/
+    Body: {
+        "wallet_address": "0x...",
+        "message": "Login to Wattrix\\nTimestamp: ...",
+        "signature": "0x..."
+    }
+    """
+    wallet_address = (request.data.get('wallet_address') or '').strip()
+    message = request.data.get('message') or ''
+    signature = request.data.get('signature') or ''
+
+    if not wallet_address or not message or not signature:
+        return Response(
+            {'error': 'wallet_address, message, and signature are required'},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    if not is_message_fresh(message):
+        return Response(
+            {'error': 'Message expired. Please request a new message and sign again.'},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    if not verify_signature(wallet_address, message, signature):
+        return Response(
+            {'error': 'Invalid signature. Wallet address does not match signature.'},
+            status=status.HTTP_401_UNAUTHORIZED
+        )
+
+    addr_lower = wallet_address.lower()
+    if not addr_lower.startswith('0x'):
+        addr_lower = '0x' + addr_lower
+
+    try:
+        prosumer = Prosumer.objects.get(user=request.user, is_active=True)
+    except Prosumer.DoesNotExist:
+        return Response(
+            {'error': 'Prosumer profile not found for this account.'},
+            status=status.HTTP_404_NOT_FOUND
+        )
+
+    if Prosumer.objects.filter(wallet_address__iexact=addr_lower).exclude(id=prosumer.id).exists():
+        return Response(
+            {'error': 'This wallet is already linked to another account.'},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    prosumer.wallet_address = addr_lower
+    prosumer.save(update_fields=['wallet_address', 'updated_at'])
+
+    return Response({
+        'message': 'Wallet linked successfully.',
+        'wallet_address': prosumer.wallet_address,
+    }, status=status.HTTP_200_OK)

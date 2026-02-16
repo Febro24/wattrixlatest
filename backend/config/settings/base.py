@@ -108,14 +108,20 @@ MEDIA_ROOT = BASE_DIR.parent / 'media'
 # Default primary key field type
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
+# JWT (for MetaMask login)
+JWT_SECRET_KEY = os.getenv('JWT_SECRET_KEY', SECRET_KEY)
+JWT_ALGORITHM = 'HS256'
+JWT_EXPIRY_HOURS = 24
+
 # REST Framework configuration
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
+        'backend.apps.users.auth.jwt_auth.JWTAuthentication',
         'rest_framework.authentication.TokenAuthentication',
         'rest_framework.authentication.SessionAuthentication',
     ],
     'DEFAULT_PERMISSION_CLASSES': [
-        'rest_framework.permissions.IsAuthenticatedOrReadOnly',
+        'rest_framework.permissions.IsAuthenticated',
     ],
     'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
     'PAGE_SIZE': 20,
@@ -136,11 +142,14 @@ CORS_ALLOWED_ORIGINS = [
 CORS_ALLOW_CREDENTIALS = True
 
 # Blockchain/Web3 Configuration
+# Set WEB3_PROVIDER_URL to a working Polygon RPC. Mumbai testnet is deprecated;
+# use Polygon Amoy (chain 80002) or mainnet. Free RPCs: Alchemy, Infura, or
+# https://rpc-amoy.polygon.technology/ (Amoy), https://polygon-amoy.drpc.org
 BLOCKCHAIN_CONFIG = {
     'PROVIDER_URL': os.getenv('WEB3_PROVIDER_URL', 'https://rpc-mumbai.maticvigil.com'),
     'CONTRACT_ADDRESS': os.getenv('CONTRACT_ADDRESS', ''),
     'PRIVATE_KEY': os.getenv('WEB3_PRIVATE_KEY', ''),
-    'CHAIN_ID': int(os.getenv('CHAIN_ID', '80001')),  # Polygon Mumbai Testnet
+    'CHAIN_ID': int(os.getenv('CHAIN_ID', '80001')),  # 80001 = Mumbai (deprecated), 80002 = Amoy
 }
 
 # Wallet Configuration (Off-chain token system)
