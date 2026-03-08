@@ -3,6 +3,10 @@ Base Django settings for Wattrix backend.
 """
 import os
 from pathlib import Path
+from dotenv import load_dotenv
+
+load_dotenv()
+
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -142,14 +146,11 @@ CORS_ALLOWED_ORIGINS = [
 CORS_ALLOW_CREDENTIALS = True
 
 # Blockchain/Web3 Configuration
-# Set WEB3_PROVIDER_URL to a working Polygon RPC. Mumbai testnet is deprecated;
-# use Polygon Amoy (chain 80002) or mainnet. Free RPCs: Alchemy, Infura, or
-# https://rpc-amoy.polygon.technology/ (Amoy), https://polygon-amoy.drpc.org
 BLOCKCHAIN_CONFIG = {
-    'PROVIDER_URL': os.getenv('WEB3_PROVIDER_URL', 'https://rpc-mumbai.maticvigil.com'),
+    'WEB3_PROVIDER_URL': os.getenv('WEB3_PROVIDER_URL', 'http://127.0.0.1:7545'),
     'CONTRACT_ADDRESS': os.getenv('CONTRACT_ADDRESS', ''),
-    'PRIVATE_KEY': os.getenv('WEB3_PRIVATE_KEY', ''),
-    'CHAIN_ID': int(os.getenv('CHAIN_ID', '80001')),  # 80001 = Mumbai (deprecated), 80002 = Amoy
+    'WEB3_PRIVATE_KEY': os.getenv('WEB3_PRIVATE_KEY', ''),
+    'CHAIN_ID': int(os.getenv('CHAIN_ID', '5777')),
 }
 
 # Wallet Configuration (Off-chain token system)

@@ -335,6 +335,60 @@ npm test
 
 ## Running the Complete System
 
+### Option A: Run with Docker (recommended for new contributors)
+
+#### 1. Prerequisites
+
+- Docker Desktop installed and running
+
+#### 2. Build and start core services
+
+From the project root:
+
+```bash
+cd WATTRIX
+
+# Build and start backend + frontend
+docker compose up --build backend frontend
+```
+
+- Backend API: `http://localhost:8000/api/docs/`
+- Frontend app: `http://localhost:5173`
+
+#### 3. Running simulation and AI tasks in Docker
+
+Use the `simulation` and `ai` services as utility containers:
+
+```bash
+# Run a one-off simulation inside the simulation container
+docker compose run --rm simulation python run_simulation.py \
+  --days 30 \
+  --houses 8 \
+  --output outputs/results/simulation.json \
+  --format-backend
+
+# Train an AI model inside the ai container
+docker compose run --rm ai python training/train_model.py \
+  --data data/processed/training_data.csv \
+  --model-type lstm \
+  --output-dir models/lstm_model
+```
+
+The repository is mounted into the containers, so outputs like
+`simulation/outputs/results/simulation.json` and `ai/models/...` will
+appear in your local filesystem as usual.
+
+#### 4. Stopping all Docker services
+
+```bash
+docker compose down
+```
+
+You can still use all the non-Docker steps below if you prefer running
+everything directly on your host machine.
+
+### Option B: Run directly on host
+
 ### Step-by-Step Integration
 
 #### Step 1: Start Backend

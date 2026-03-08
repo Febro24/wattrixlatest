@@ -36,6 +36,7 @@ urlpatterns = [
     path('api/users/', include('backend.apps.users.urls')),
     path('api/simulation/current-state/', SimulationCurrentStateView.as_view(), name='simulation-current-state'),
     path('api/simulation/update-house/', SimulationUpdateHouseView.as_view(), name='simulation-update-house'),
+    path('api/simulation/control/', include('backend.apps.simulation_control.urls')),
     path('api/energy/', include('backend.apps.energy_trading.urls')),
     path('api/blockchain/', include('backend.apps.blockchain.urls')),
     path('api/marketplace/', include('backend.apps.marketplace.urls')),

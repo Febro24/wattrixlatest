@@ -22,7 +22,7 @@ class Web3Service:
         config = settings.BLOCKCHAIN_CONFIG
         
         # Initialize Web3
-        self.w3 = Web3(Web3.HTTPProvider(config['PROVIDER_URL']))
+        self.w3 = Web3(Web3.HTTPProvider(config['WEB3_PROVIDER_URL']))
         
         # Add POA middleware for Polygon (required for testnets)
         self.w3.middleware_onion.inject(geth_poa_middleware, layer=0)
@@ -33,7 +33,7 @@ class Web3Service:
         
         self.chain_id = config['CHAIN_ID']
         self.contract_address = config.get('CONTRACT_ADDRESS')
-        self.private_key = config.get('PRIVATE_KEY')
+        self.private_key = config.get('WEB3_PRIVATE_KEY')
         
         # Load contract ABI (should be stored in a file or environment)
         # For now, we'll define the key functions we need

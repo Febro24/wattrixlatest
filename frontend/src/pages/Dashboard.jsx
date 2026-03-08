@@ -181,7 +181,7 @@ function Dashboard() {
               <>
                 <div className="flex justify-between items-center">
                   <h2 className="text-2xl font-bold text-gray-900">
-                    House {selectedHouseId} Details
+                    {selectedHouse?.username || `House ${selectedHouseId}`} Details
                   </h2>
                   <button
                     onClick={() => setShowRequestModal(true)}

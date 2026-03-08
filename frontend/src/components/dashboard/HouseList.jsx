@@ -14,13 +14,12 @@ function HouseCard({ house, isSelected, onSelect, liveMetrics, onEdit }) {
 
   return (
     <div
-      className={`bg-white rounded-lg shadow p-4 transition-all ${
-        isSelected ? 'ring-2 ring-primary-500 border-primary-500' : 'hover:shadow-md'
-      }`}
+      className={`bg-white rounded-lg shadow p-4 transition-all ${isSelected ? 'ring-2 ring-primary-500 border-primary-500' : 'hover:shadow-md'
+        }`}
     >
       <div className="flex items-center justify-between cursor-pointer" onClick={() => onSelect(house.id)}>
         <div className="flex-1">
-          <h3 className="text-lg font-semibold text-gray-900">House {house.id}</h3>
+          <h3 className="text-lg font-semibold text-gray-900">{house.username || `House ${house.id}`}</h3>
           <p className="text-sm text-gray-500 truncate">{house.house_address}</p>
         </div>
         <div

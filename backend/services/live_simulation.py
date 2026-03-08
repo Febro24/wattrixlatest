@@ -21,6 +21,7 @@ if str(_REPO_ROOT) not in sys.path:
 _engine = None
 _engine_prosumer_ids = None
 _house_overrides = {}  # house_id -> { solar_capacity_kw, base_load_kw, battery_capacity_kwh }
+_weather_overrides = {} # { solar_radiation, temperature, cloud_coverage }
 
 
 def _get_prosumer_list_for_engine():
@@ -68,10 +69,16 @@ def _get_engine():
     if _engine is None or _engine_prosumer_ids != ids:
         _engine = _build_engine(prosumer_list)
         _engine_prosumer_ids = ids
-        if _engine and _house_overrides:
-            for hid, overrides in _house_overrides.items():
-                for k, v in overrides.items():
-                    _engine.set_house_override(hid, **{k: v})
+        if _engine:
+            # Re-apply house overrides
+            if _house_overrides:
+                for hid, overrides in _house_overrides.items():
+                    for k, v in overrides.items():
+                        _engine.set_house_override(hid, **{k: v})
+            # Re-apply weather overrides
+            if _weather_overrides:
+                _engine.set_weather_override(**_weather_overrides)
+                
     return _engine
 
 
@@ -94,19 +101,33 @@ def _user_visible_house_ids(user) -> Optional[set]:
         return set()
 
 
-def get_current_state(user=None) -> List[Dict[str, Any]]:
+def get_current_state(user=None, all_houses=False) -> List[Dict[str, Any]]:
     """
     Run one timestep at current time (read-only, no state update) and return houses' metrics.
-    Returns only houses the user is allowed to see (their prosumer or all if staff).
+    
+    Args:
+        user: The requesting user.
+        all_houses: If True, returns all houses regardless of user permissions (for admin/control panel).
+        
+    Returns list of house data dicts.
     """
     engine = _get_engine()
     if engine is None:
         return []
-    allowed = _user_visible_house_ids(user)
-    if allowed is not None and not allowed:
-        return []
+        
+    allowed = None
+    if not all_houses:
+        allowed = _user_visible_house_ids(user)
+        if allowed is not None and not allowed:
+            return []
+            
     engine.house_overrides = dict(_house_overrides)
     engine.apply_overrides()
+    
+    # Ensure weather overrides are applied
+    if _weather_overrides:
+        engine.set_weather_override(**_weather_overrides)
+        
     now = datetime.now()
     step_data = engine.run_single_timestep(timestamp=now, update_state=False)
     result = []
@@ -127,6 +148,10 @@ def get_current_state(user=None) -> List[Dict[str, Any]]:
             'solar_capacity_kw': engine.houses[i].solar_panel.capacity_kw,
             'base_load_kw': engine.houses[i].consumption_profile.base_load_kw,
             'battery_capacity_kwh': engine.houses[i].battery_capacity_kwh,
+            'solar_radiation': d.get('solar_radiation'),
+            'temperature': d.get('temperature'),
+            'cloud_coverage': d.get('cloud_coverage'),
+            'is_weather_overridden': d.get('is_weather_overridden', False)
         })
     return result
 
@@ -178,3 +203,54 @@ def update_house(user, house_id: int, solar_capacity_kw: Optional[float] = None,
                 'battery_capacity_kwh': house_obj.battery_capacity_kwh if house_obj else None,
             }
     return None
+
+
+def update_weather(solar_radiation: Optional[float] = None,
+                   temperature: Optional[float] = None,
+                   cloud_coverage: Optional[float] = None) -> Dict[str, Any]:
+    """
+    Update weather overrides for the live engine.
+    Returns the new weather state.
+    """
+    global _engine, _weather_overrides
+    engine = _get_engine()
+    if engine is None:
+        return {}
+    
+    overrides = {}
+    if solar_radiation is not None:
+        overrides['solar_radiation'] = float(solar_radiation)
+    if temperature is not None:
+        overrides['temperature'] = float(temperature)
+    if cloud_coverage is not None:
+        overrides['cloud_coverage'] = float(cloud_coverage)
+    
+    # Update global storage
+    _weather_overrides.update(overrides)
+        
+    engine.set_weather_override(**overrides)
+    
+    # Run a quick check to get current weather stats
+    # We do a 'dry run' timestep to fetch what the engine sees
+    now = datetime.now()
+    # Ensure overrides are applied
+    if engine.weather_overrides:
+        # If we have overrides, we can just return them combined with whatever matches
+        pass
+
+    # Return the effective weather from a single step
+    # We use the internal engine logic to resolve (base + override)
+    # But since we just set overrides, we can inspect them or run a step.
+    # Running a step is safer to ensure we see exactly what houses see.
+    step_data = engine.run_single_timestep(timestamp=now, update_state=False)
+    if not step_data:
+        return {}
+        
+    # Pick the first house's weather data as reference
+    w_data = step_data[0]
+    return {
+        'solar_radiation': w_data.get('solar_radiation'),
+        'temperature': w_data.get('temperature'),
+        'cloud_coverage': w_data.get('cloud_coverage'),
+        'is_overridden': w_data.get('is_weather_overridden', False)
+    }

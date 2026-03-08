@@ -69,7 +69,10 @@ class SimulationEngine:
         # In-memory overrides per house_id (solar_capacity_kw, base_load_kw, battery_capacity_kwh).
         # Applied on top of profile; used for real-time editable UI without modifying stored profiles.
         self.house_overrides = {}
-    
+        
+        # In-memory weather overrides (solar_radiation, temperature, cloud_coverage)
+        self.weather_overrides = {}
+
     def set_house_override(self, house_id: int, **kwargs) -> None:
         """
         Set or update override parameters for a house. Only provided keys are updated.
@@ -82,6 +85,20 @@ class SimulationEngine:
             if k in allowed and v is not None:
                 self.house_overrides[house_id][k] = float(v)
     
+    def set_weather_override(self, **kwargs) -> None:
+        """
+        Set or update weather overrides.
+        Keys: solar_radiation, temperature, cloud_coverage.
+        """
+        allowed = {'solar_radiation', 'temperature', 'cloud_coverage'}
+        for k, v in kwargs.items():
+            if k in allowed and v is not None:
+                self.weather_overrides[k] = float(v)
+
+    def clear_weather_overrides(self) -> None:
+        """Clear all active weather overrides."""
+        self.weather_overrides = {}
+
     def apply_overrides(self) -> None:
         """Apply house_overrides to the corresponding SmartHouse instances."""
         for house in self.houses:
@@ -106,12 +123,19 @@ class SimulationEngine:
         if timestamp is None:
             timestamp = datetime.now()
         self.apply_overrides()
+        
+        # Get base weather
         weather = weather_adapter.get_weather(
             timestamp,
             self.default_latitude,
             self.default_longitude,
             synthetic_generator=self.weather_generator,
         )
+        
+        # Apply weather overrides if present
+        if self.weather_overrides:
+            weather.update(self.weather_overrides)
+            
         occupancy = self._determine_occupancy(timestamp)
         result = []
         for house in self.houses:
@@ -127,6 +151,7 @@ class SimulationEngine:
                 'temperature': weather['temperature'],
                 'solar_radiation': weather['solar_radiation'],
                 'cloud_coverage': weather['cloud_coverage'],
+                'is_weather_overridden': bool(self.weather_overrides)
             })
             result.append(house_data)
         return result

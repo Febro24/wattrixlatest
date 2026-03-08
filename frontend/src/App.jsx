@@ -3,6 +3,7 @@ import Dashboard from './pages/Dashboard'
 import Login from './pages/Login'
 import Signup from './pages/Signup'
 import Wallet from './pages/Wallet'
+import SimulationControl from './pages/SimulationControl'
 import { authAPI } from './services/api'
 
 function PrivateRoute({ children }) {
@@ -29,6 +30,14 @@ function App() {
           element={
             <PrivateRoute>
               <Wallet />
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/simulation-control"
+          element={
+            <PrivateRoute>
+              <SimulationControl />
             </PrivateRoute>
           }
         />

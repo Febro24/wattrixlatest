@@ -35,7 +35,7 @@ function EnergyOverview({ house, houseId }) {
   return (
     <div className="bg-white rounded-lg shadow p-6">
       <h2 className="text-xl font-bold text-gray-900 mb-4">
-        House {houseId} - Energy Overview
+        {house?.username || `House ${houseId}`} - Energy Overview
       </h2>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -105,9 +105,8 @@ function EnergyOverview({ house, houseId }) {
             <div className="flex justify-between items-center p-3 bg-gray-50 rounded">
               <span className="text-sm text-gray-700">Net Export</span>
               <span
-                className={`text-lg font-bold ${
-                  netEnergy >= 0 ? 'text-green-600' : 'text-red-600'
-                }`}
+                className={`text-lg font-bold ${netEnergy >= 0 ? 'text-green-600' : 'text-red-600'
+                  }`}
               >
                 {netEnergy.toFixed(2)} kWh
               </span>
