@@ -22,7 +22,8 @@ sys.path.append(str(Path(__file__).parent.parent))
 
 from models.energy_forecast_model import EnergyForecastModel, SimpleRegressionModel
 from utils.data_processor import EnergyDataProcessor
-from tensorflow.keras.callbacks import EarlyStopping, ModelCheckpoint, ReduceLROnPlateau
+import keras
+from keras.callbacks import EarlyStopping, ModelCheckpoint, ReduceLROnPlateau
 import json
 
 # Configure logging
@@ -176,7 +177,7 @@ def train_lstm_model(
             verbose=1
         ),
         ModelCheckpoint(
-            filepath=os.path.join(output_dir, 'best_model.h5'),
+            filepath=os.path.join(output_dir, 'best_model.keras'),
             monitor='val_loss',
             save_best_only=True,
             verbose=1
@@ -195,7 +196,7 @@ def train_lstm_model(
     )
     
     # Save final model
-    final_model_path = os.path.join(output_dir, 'final_model.h5')
+    final_model_path = os.path.join(output_dir, 'final_model.keras')
     keras_model.save(final_model_path)
     logger.info(f"Model saved to {final_model_path}")
     

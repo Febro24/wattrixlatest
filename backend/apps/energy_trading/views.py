@@ -56,26 +56,125 @@ class ProsumerViewSet(viewsets.ReadOnlyModelViewSet):
         """Get statistics for a specific prosumer."""
         prosumer = self.get_object()
         
-        # Get recent energy data (last 30 days)
-        thirty_days_ago = timezone.now() - timedelta(days=30)
-        recent_data = EnergyData.objects.filter(
+        now = timezone.now()
+        # Current period (last 30 days) and previous period (30-60 days ago)
+        thirty_days_ago = now - timedelta(days=30)
+        sixty_days_ago = now - timedelta(days=60)
+
+        # --- Energy data for current & previous periods ---
+        current_energy = EnergyData.objects.filter(
             prosumer=prosumer,
             timestamp__gte=thirty_days_ago
         )
-        
+        previous_energy = EnergyData.objects.filter(
+            prosumer=prosumer,
+            timestamp__gte=sixty_days_ago,
+            timestamp__lt=thirty_days_ago
+        )
+
+        current_gen = float(current_energy.aggregate(s=Sum('energy_generated'))['s'] or 0)
+        current_con = float(current_energy.aggregate(s=Sum('energy_consumed'))['s'] or 0)
+        prev_gen = float(previous_energy.aggregate(s=Sum('energy_generated'))['s'] or 0)
+        prev_con = float(previous_energy.aggregate(s=Sum('energy_consumed'))['s'] or 0)
+
+        # --- Transactions for current & previous periods ---
+        all_tx = Transaction.objects.filter(
+            Q(buyer=prosumer) | Q(seller=prosumer)
+        )
+        current_tx = all_tx.filter(timestamp__gte=thirty_days_ago)
+        previous_tx = all_tx.filter(timestamp__gte=sixty_days_ago, timestamp__lt=thirty_days_ago)
+
+        # --- CO₂ Saved Calculation ---
+        # Correct method: CO₂ saved = renewable energy generated × grid emission factor
+        # Every kWh of solar/renewable energy displaces fossil fuel grid electricity
+        # whether self-consumed or traded, so ALL generation counts.
+        # Source: CEA India grid emission factor = 0.716 kg CO₂/kWh (2022-23)
+        from django.conf import settings
+        co2_per_kwh = settings.WALLET_CONFIG.get('CO2_SAVINGS_PER_KWH', 0.716)
+        tokens_per_kwh = settings.WALLET_CONFIG.get('TOKENS_PER_KWH', 10.0)
+
+        total_co2 = float(prosumer.total_energy_generated) * co2_per_kwh
+        current_co2 = current_gen * co2_per_kwh
+        prev_co2 = prev_gen * co2_per_kwh
+
+        # Actual earnings: tokens received from sales (seller side)
+        sales_tx = Transaction.objects.filter(seller=prosumer)
+        current_sales = sales_tx.filter(timestamp__gte=thirty_days_ago)
+        previous_sales = sales_tx.filter(timestamp__gte=sixty_days_ago, timestamp__lt=thirty_days_ago)
+
+        current_earnings = float(current_sales.aggregate(s=Sum('tokens_spent'))['s'] or 0)
+        prev_earnings = float(previous_sales.aggregate(s=Sum('tokens_spent'))['s'] or 0)
+        total_earnings = float(sales_tx.aggregate(s=Sum('tokens_spent'))['s'] or 0)
+
+        # Current period energy sold/bought from transactions
+        current_sold_kwh = float(current_sales.aggregate(s=Sum('energy_amount'))['s'] or 0)
+        current_bought_kwh = float(
+            Transaction.objects.filter(buyer=prosumer, timestamp__gte=thirty_days_ago)
+            .aggregate(s=Sum('energy_amount'))['s'] or 0
+        )
+
+        # --- Percentage changes (current vs previous 30-day period) ---
+        def pct_change(current, previous):
+            if previous == 0:
+                return 100.0 if current > 0 else 0.0
+            return round(((current - previous) / previous) * 100, 1)
+
+        gen_change = pct_change(current_gen, prev_gen)
+        con_change = pct_change(current_con, prev_con)
+        co2_change = pct_change(current_co2, prev_co2)  # Tracks generation change since CO₂ ∝ generation
+        earnings_change = pct_change(current_earnings, prev_earnings)
+
+        # Recent transactions summary (last 5 for tooltip)
+        recent_tx_list = all_tx.order_by('-timestamp')[:5]
+        recent_tx_details = []
+        for tx in recent_tx_list:
+            is_sale = (tx.seller_id == prosumer.id)
+            recent_tx_details.append({
+                'type': 'Sell' if is_sale else 'Buy',
+                'energy_kwh': float(tx.energy_amount),
+                'co2_saved_kg': float(tx.energy_amount) * co2_per_kwh,
+                'tokens': float(tx.tokens_spent),
+                'counterparty': tx.buyer.user.username if is_sale else tx.seller.user.username,
+                'timestamp': tx.timestamp.isoformat(),
+            })
+
         stats = {
             'prosumer_id': prosumer.id,
+            # Totals from prosumer model
             'total_energy_generated': float(prosumer.total_energy_generated),
             'total_energy_consumed': float(prosumer.total_energy_consumed),
             'total_energy_sold': float(prosumer.total_energy_sold),
             'total_energy_bought': float(prosumer.total_energy_bought),
             'energy_balance': float(prosumer.energy_balance),
-            'recent_generated': float(recent_data.aggregate(Sum('energy_generated'))['energy_generated__sum'] or 0),
-            'recent_consumed': float(recent_data.aggregate(Sum('energy_consumed'))['energy_consumed__sum'] or 0),
+            # Period data
+            'recent_generated': current_gen,
+            'recent_consumed': current_con,
+            'prev_generated': prev_gen,
+            'prev_consumed': prev_con,
+            # CO₂ savings (based on total renewable generation × emission factor)
+            'total_co2_saved': round(total_co2, 3),
+            'current_co2_saved': round(current_co2, 3),
+            'prev_co2_saved': round(prev_co2, 3),
+            'total_earnings_tokens': total_earnings,
+            'current_earnings_tokens': current_earnings,
+            'prev_earnings_tokens': prev_earnings,
+            # Period energy traded
+            'current_sold_kwh': current_sold_kwh,
+            'current_bought_kwh': current_bought_kwh,
+            # Percentage changes (30-day vs previous 30-day)
+            'gen_change_pct': gen_change,
+            'con_change_pct': con_change,
+            'co2_change_pct': co2_change,
+            'earnings_change_pct': earnings_change,
+            # Config constants used in calculations
+            'co2_per_kwh': co2_per_kwh,
+            'tokens_per_kwh': tokens_per_kwh,
+            # Counts
             'active_listings': prosumer.listings.filter(is_active=True).count(),
-            'total_transactions': Transaction.objects.filter(
-                Q(buyer=prosumer) | Q(seller=prosumer)
-            ).count(),
+            'total_transactions': all_tx.count(),
+            'current_period_transactions': current_tx.count(),
+            # Recent transactions for tooltip breakdown
+            'recent_transactions': recent_tx_details,
         }
         
         return Response(stats)

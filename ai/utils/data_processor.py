@@ -239,5 +239,7 @@ class EnergyDataProcessor:
     
     def fit_transform(self, X: np.ndarray) -> np.ndarray:
         """Fit scaler and transform data."""
-        return self.scaler.fit_transform(X)
+        result = self.scaler.fit_transform(X)
+        self.is_fitted = True
+        return result
 

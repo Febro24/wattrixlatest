@@ -1,5 +1,5 @@
 """
-Service for AI-based energy forecasting.
+Service for AI-based energy forecasting (Updated).
 
 Integrates with the AI module to predict future energy generation and consumption.
 """

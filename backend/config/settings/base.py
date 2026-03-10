@@ -161,6 +161,8 @@ WALLET_CONFIG = {
     'TOKENS_PER_KWH': float(os.getenv('TOKENS_PER_KWH', '10.0')),
     # INR value per token (for display purposes only)
     'INR_PER_TOKEN': float(os.getenv('INR_PER_TOKEN', '1.0')),
-    # CO₂ savings factor: kg CO₂ saved per kWh of renewable energy traded
-    'CO2_SAVINGS_PER_KWH': float(os.getenv('CO2_SAVINGS_PER_KWH', '0.5')),
+    # CO₂ savings factor: kg CO₂ saved per kWh of renewable energy generated
+    # Based on CEA India 2022-23 weighted average grid emission factor (0.716 kg CO₂/kWh)
+    # Source: Central Electricity Authority, CO2 Baseline Database v20.0
+    'CO2_SAVINGS_PER_KWH': float(os.getenv('CO2_SAVINGS_PER_KWH', '0.716')),
 }

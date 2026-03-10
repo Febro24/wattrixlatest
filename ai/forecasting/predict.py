@@ -56,11 +56,12 @@ class EnergyForecaster:
     def _load_model(self):
         """Load trained model."""
         # Check for LSTM model
-        lstm_model_path = os.path.join(self.model_dir, 'best_model.h5')
-        final_model_path = os.path.join(self.model_dir, 'final_model.h5')
+        lstm_model_path = os.path.join(self.model_dir, 'best_model.keras')
+        final_model_path = os.path.join(self.model_dir, 'final_model.keras')
         
+        # Standardize Keras loading for Keras 3
         if os.path.exists(lstm_model_path) or os.path.exists(final_model_path):
-            from tensorflow import keras
+            import keras
             
             self.model_type = 'lstm'
             model_path = lstm_model_path if os.path.exists(lstm_model_path) else final_model_path
@@ -86,7 +87,7 @@ class EnergyForecaster:
         
         else:
             raise FileNotFoundError(f"No model found in {self.model_dir}")
-    
+            
     def _load_processor(self):
         """Load data processor."""
         processor_path = os.path.join(self.model_dir, 'data_processor.pkl')
@@ -115,7 +116,7 @@ class EnergyForecaster:
         forecast_hours: int = 24
     ) -> Tuple[np.ndarray, np.ndarray]:
         """
-        Predict energy generation and consumption.
+        Predict energy generation and consumption for multiple future hours using recursive forecasting.
         
         Args:
             data: DataFrame with historical data (must include timestamp)
@@ -125,9 +126,9 @@ class EnergyForecaster:
             Tuple of (generation_predictions, consumption_predictions)
             Each array has shape (forecast_hours,)
         """
-        logger.info(f"Making predictions for {forecast_hours} hours ahead")
+        logger.info(f"Making recursive predictions for {forecast_hours} hours ahead")
         
-        # Process data
+        # Process historical data
         df_features = self.processor.create_features(data)
         feature_df, _ = self.processor.prepare_features(
             df_features, 
@@ -135,45 +136,72 @@ class EnergyForecaster:
         )
         
         # Scale features
-        X = self.processor.transform(feature_df.values)
+        X_scaled = self.processor.transform(feature_df.values)
         
         # Get last sequence for prediction
         sequence_length = self.processor.sequence_length
-        
-        if len(X) < sequence_length:
-            raise ValueError(
-                f"Not enough data. Need at least {sequence_length} samples, got {len(X)}"
-            )
-        
-        # For now, predict one step ahead (can be extended for multi-step)
-        # Get last sequence
-        last_sequence = X[-sequence_length:].reshape(1, sequence_length, -1)
-        
-        if self.model_type == 'lstm':
-            # Predict
-            prediction = self.model.model.predict(last_sequence, verbose=0)
+        if len(X_scaled) < sequence_length:
+            raise ValueError(f"Not enough data. Need {sequence_length} samples, got {len(X_scaled)}")
             
-            # Extract generation and consumption
-            gen_pred = prediction[0, 0]
-            cons_pred = prediction[0, 1]
+        # Current window for recursive prediction
+        current_sequence = X_scaled[-sequence_length:].copy()
+        
+        gen_preds = []
+        cons_preds = []
+        
+        # Get last known timestamp to derive future time features
+        last_ts = pd.to_datetime(data['timestamp'].iloc[-1])
+        
+        for i in range(forecast_hours):
+            # Reshape for model input
+            model_input = current_sequence.reshape(1, sequence_length, -1)
             
-        else:  # regression
-            # Flatten sequence
-            last_sequence_flat = last_sequence.reshape(1, -1)
+            if self.model_type == 'lstm':
+                prediction = self.model.model.predict(model_input, verbose=0)
+                gen_val = float(prediction[0, 0])
+                cons_val = float(prediction[0, 1])
+            else:
+                model_input_flat = model_input.reshape(1, -1)
+                gen_p, cons_p = self.model.predict(model_input_flat)
+                gen_val = float(gen_p[0])
+                cons_val = float(cons_p[0])
+                
+            gen_preds.append(gen_val)
+            cons_preds.append(cons_val)
             
-            # Predict
-            gen_pred, cons_pred = self.model.predict(last_sequence_flat)
-            gen_pred = gen_pred[0]
-            cons_pred = cons_pred[0]
-        
-        logger.info(f"Predicted generation: {gen_pred:.4f} kWh")
-        logger.info(f"Predicted consumption: {cons_pred:.4f} kWh")
-        
-        # For multi-step prediction, we would need to iterate and use previous predictions
-        # For simplicity, returning single-step predictions
-        # In production, implement recursive forecasting or use seq2seq architecture
-        
-        return np.array([gen_pred]), np.array([cons_pred])
+            # Prepare next features for recursive step
+            next_ts = last_ts + pd.Timedelta(hours=i+1)
+            
+            # Create a mock feature vector for the next step
+            # We update deterministic time features. For other features (weather, rolling)
+            # we either carry them over or use the last known values as an approximation.
+            next_features = current_sequence[-1].copy()
+            
+            # Map deterministic time features (sin/cos of hour, day, etc.)
+            # These must match exactly what processor.create_features produces
+            hour = next_ts.hour
+            dow = next_ts.dayofweek
+            month = next_ts.month
+            
+            # Find indices for time features in self.feature_columns
+            if self.feature_columns:
+                f_map = {col: idx for idx, col in enumerate(self.feature_columns)}
+                if 'hour_sin' in f_map: next_features[f_map['hour_sin']] = np.sin(2 * np.pi * hour / 24)
+                if 'hour_cos' in f_map: next_features[f_map['hour_cos']] = np.cos(2 * np.pi * hour / 24)
+                if 'day_sin' in f_map: next_features[f_map['day_sin']] = np.sin(2 * np.pi * dow / 7)
+                if 'day_cos' in f_map: next_features[f_map['day_cos']] = np.cos(2 * np.pi * dow / 7)
+                if 'month_sin' in f_map: next_features[f_map['month_sin']] = np.sin(2 * np.pi * month / 12)
+                if 'month_cos' in f_map: next_features[f_map['month_cos']] = np.cos(2 * np.pi * month / 12)
+                
+                # Update lags if they exist in features
+                # Note: this is a simplification as rolling averages aren't updated.
+                if 'energy_gen_lag_1' in f_map: next_features[f_map['energy_gen_lag_1']] = gen_val
+                if 'energy_cons_lag_1' in f_map: next_features[f_map['energy_cons_lag_1']] = cons_val
+            
+            # Shift window: remove oldest, add newest
+            current_sequence = np.vstack([current_sequence[1:], next_features])
+            
+        return np.array(gen_preds), np.array(cons_preds)
     
     def predict_batch(
         self,

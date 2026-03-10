@@ -5,8 +5,8 @@ This module defines the neural network architecture for time-series forecasting
 of renewable energy generation and consumption patterns.
 """
 import numpy as np
-from tensorflow import keras
-from tensorflow.keras import layers
+import keras
+from keras import layers
 from typing import Tuple, Optional
 
 

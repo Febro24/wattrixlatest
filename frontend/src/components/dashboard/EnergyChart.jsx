@@ -15,12 +15,12 @@ function EnergyChart({ data, loading, timeRange, onTimeRangeChange }) {
   const chartData = useMemo(() => {
     if (!data || data.length === 0) return []
 
-    return data.map((item) => ({
+    return [...data].reverse().map((item) => ({
       time: format(parseISO(item.timestamp), 'MMM dd HH:mm'),
       timestamp: item.timestamp,
       generated: parseFloat(item.energy_generated || 0),
       consumed: parseFloat(item.energy_consumed || 0),
-      surplus: parseFloat(item.energy_surplus || 0),
+      surplus: Math.max(0, parseFloat(item.energy_surplus || 0)),
     }))
   }, [data])
 
@@ -47,11 +47,10 @@ function EnergyChart({ data, loading, timeRange, onTimeRangeChange }) {
             <button
               key={option.value}
               onClick={() => onTimeRangeChange(option.value)}
-              className={`px-3 py-1 text-sm rounded ${
-                timeRange === option.value
-                  ? 'bg-primary-600 text-white'
-                  : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-              }`}
+              className={`px-3 py-1 text-sm rounded ${timeRange === option.value
+                ? 'bg-primary-600 text-white'
+                : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                }`}
             >
               {option.label}
             </button>
