@@ -17,13 +17,15 @@ from datetime import datetime
 from pathlib import Path
 from typing import Tuple
 
-# Add parent directory to path for imports
-sys.path.append(str(Path(__file__).parent.parent))
+# Ensure repo root is importable when running as a script
+repo_root = Path(__file__).resolve().parents[2]
+if str(repo_root) not in sys.path:
+    sys.path.insert(0, str(repo_root))
 
-from models.energy_forecast_model import EnergyForecastModel, SimpleRegressionModel
-from utils.data_processor import EnergyDataProcessor
-import keras
-from keras.callbacks import EarlyStopping, ModelCheckpoint, ReduceLROnPlateau
+from ai.models.energy_forecast_model import EnergyForecastModel, SimpleRegressionModel
+from ai.utils.data_processor import EnergyDataProcessor
+from tensorflow import keras
+from tensorflow.keras.callbacks import EarlyStopping, ModelCheckpoint, ReduceLROnPlateau
 import json
 
 # Configure logging

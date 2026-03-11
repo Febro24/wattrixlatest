@@ -1,63 +1,63 @@
 {
   "simulation_period": {
     "start": "2026-03-11T00:00:00",
-    "end": "2026-03-12T00:00:00",
-    "duration_days": 1
+    "end": "2026-04-10T00:00:00",
+    "duration_days": 30
   },
   "overall_statistics": {
-    "total_generated_kwh": 135.301,
-    "total_consumed_kwh": 321.826,
-    "total_exported_kwh": 30.261,
-    "total_imported_kwh": 233.392,
-    "net_export_kwh": -203.131,
-    "average_daily_generation": 135.301,
-    "average_daily_consumption": 321.826
+    "total_generated_kwh": 4140.293,
+    "total_consumed_kwh": 10466.92,
+    "total_exported_kwh": 1228.767,
+    "total_imported_kwh": 7713.569,
+    "net_export_kwh": -6484.802,
+    "average_daily_generation": 138.01,
+    "average_daily_consumption": 348.897
   },
   "house_statistics": {
     "14": {
       "house_id": 14,
-      "total_generated_kwh": 40.388,
-      "total_consumed_kwh": 17.336,
-      "total_exported_kwh": 16.369,
-      "total_imported_kwh": 2.068,
-      "net_export_kwh": 14.301,
-      "self_sufficiency": 88.07
+      "total_generated_kwh": 1235.911,
+      "total_consumed_kwh": 548.015,
+      "total_exported_kwh": 639.892,
+      "total_imported_kwh": 11.485,
+      "net_export_kwh": 628.407,
+      "self_sufficiency": 97.9
     },
     "15": {
       "house_id": 15,
-      "total_generated_kwh": 14.136,
-      "total_consumed_kwh": 189.386,
+      "total_generated_kwh": 432.569,
+      "total_consumed_kwh": 6130.747,
       "total_exported_kwh": 0.0,
-      "total_imported_kwh": 175.25,
-      "net_export_kwh": -175.25,
-      "self_sufficiency": 7.46
+      "total_imported_kwh": 5698.179,
+      "net_export_kwh": -5698.179,
+      "self_sufficiency": 7.06
     },
     "16": {
       "house_id": 16,
-      "total_generated_kwh": 28.272,
-      "total_consumed_kwh": 43.955,
-      "total_exported_kwh": 0.0,
-      "total_imported_kwh": 17.61,
-      "net_export_kwh": -17.61,
-      "self_sufficiency": 59.94
+      "total_generated_kwh": 865.137,
+      "total_consumed_kwh": 1455.8,
+      "total_exported_kwh": 73.062,
+      "total_imported_kwh": 707.837,
+      "net_export_kwh": -634.775,
+      "self_sufficiency": 51.38
     },
     "17": {
       "house_id": 17,
-      "total_generated_kwh": 32.311,
-      "total_consumed_kwh": 16.675,
-      "total_exported_kwh": 11.696,
-      "total_imported_kwh": 1.987,
-      "net_export_kwh": 9.708,
-      "self_sufficiency": 88.08
+      "total_generated_kwh": 988.728,
+      "total_consumed_kwh": 550.55,
+      "total_exported_kwh": 416.406,
+      "total_imported_kwh": 32.789,
+      "net_export_kwh": 383.617,
+      "self_sufficiency": 94.04
     },
     "18": {
       "house_id": 18,
-      "total_generated_kwh": 20.194,
-      "total_consumed_kwh": 54.475,
-      "total_exported_kwh": 2.196,
-      "total_imported_kwh": 36.477,
-      "net_export_kwh": -34.281,
-      "self_sufficiency": 33.04
+      "total_generated_kwh": 617.955,
+      "total_consumed_kwh": 1781.813,
+      "total_exported_kwh": 99.411,
+      "total_imported_kwh": 1263.268,
+      "net_export_kwh": -1163.857,
+      "self_sufficiency": 29.1
     }
   }
 }

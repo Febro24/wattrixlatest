@@ -14,7 +14,7 @@ import EnergyForecast from '../components/dashboard/EnergyForecast'
 function Dashboard() {
   const queryClient = useQueryClient()
   const [selectedHouseId, setSelectedHouseId] = useState(null)
-  const [timeRange, setTimeRange] = useState('7d') // 7d, 30d, 90d
+  const [timeRange, setTimeRange] = useState('7d') // 1d, 7d, 30d
   const [showRequestModal, setShowRequestModal] = useState(false)
   const [linkWalletLoading, setLinkWalletLoading] = useState(false)
   const [linkWalletError, setLinkWalletError] = useState('')
