@@ -3,12 +3,26 @@ import styled from 'styled-components';
 import { motion, AnimatePresence } from 'framer-motion';
 
 const Container = styled(motion.div)`
-  background: rgba(20, 20, 20, 0.7);
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  border-radius: 24px;
-  padding: 32px;
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+  background: var(--bg-card);
+  backdrop-filter: blur(20px);
+  border: 1px solid var(--border-color);
+  border-radius: 32px;
+  padding: 40px;
+  box-shadow: 0 40px 100px rgba(0, 0, 0, 0.4);
+  position: relative;
+  overflow: hidden;
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 200px;
+    height: 200px;
+    background: radial-gradient(circle, var(--accent) 0%, transparent 70%);
+    opacity: 0.05;
+    pointer-events: none;
+  }
 `;
 
 const Header = styled.div`
@@ -19,21 +33,23 @@ const Header = styled.div`
 `;
 
 const Title = styled.h2`
-  font-size: 1.5rem;
-  font-weight: 700;
-  color: #fff;
-  letter-spacing: -0.5px;
+  font-size: 1.75rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  letter-spacing: -1px;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 16px;
+  text-transform: uppercase;
 
   &::before {
     content: '';
     display: block;
-    width: 4px;
-    height: 24px;
-    background: #4CAF50;
-    border-radius: 2px;
+    width: 6px;
+    height: 28px;
+    background: var(--accent);
+    border-radius: 4px;
+    box-shadow: 0 0 15px var(--accent);
   }
 `;
 
@@ -45,19 +61,25 @@ const ValuesGrid = styled.div`
 `;
 
 const ControlCard = styled(motion.div)`
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  border-radius: 20px;
-  padding: 20px;
+  background: rgba(0, 0, 0, 0.05);
+  .dark & {
+    background: rgba(255, 255, 255, 0.02);
+  }
+  border: 1px solid var(--border-color);
+  border-radius: 24px;
+  padding: 24px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  transition: all 0.3s ease;
+  gap: 20px;
+  transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
 
   &:hover {
-    background: rgba(255, 255, 255, 0.05);
-    border-color: rgba(255, 255, 255, 0.1);
-    transform: translateY(-2px);
+    background: rgba(0, 0, 0, 0.08);
+    .dark & {
+      background: rgba(255, 255, 255, 0.05);
+      border-color: rgba(255, 255, 255, 0.1);
+    }
+    transform: translateY(-4px) scale(1.02);
   }
 `;
 
@@ -68,13 +90,13 @@ const LabelGroup = styled.div`
 `;
 
 const CardLabel = styled.span`
-  color: #888;
+  color: var(--text-secondary);
   font-size: 0.9rem;
   font-weight: 500;
 `;
 
 const CardValue = styled.span`
-  color: #fff;
+  color: var(--text-primary);
   font-family: 'JetBrains Mono', monospace;
   font-weight: 600;
   font-size: 1.1rem;
@@ -83,26 +105,33 @@ const CardValue = styled.span`
 const Slider = styled.input`
   -webkit-appearance: none;
   width: 100%;
-  height: 6px;
-  background: rgba(255, 255, 255, 0.1);
-  border-radius: 3px;
+  height: 8px;
+  background: rgba(0, 0, 0, 0.1);
+  .dark & {
+    background: rgba(255, 255, 255, 0.05);
+  }
+  border-radius: 10px;
   outline: none;
   cursor: pointer;
 
   &::-webkit-slider-thumb {
     -webkit-appearance: none;
-    width: 18px;
-    height: 18px;
-    background: #4CAF50;
+    width: 22px;
+    height: 22px;
+    background: var(--accent);
+    border: 3px solid #fff;
+    .dark & {
+      border-color: #0f172a;
+    }
     border-radius: 50%;
     cursor: pointer;
-    box-shadow: 0 0 10px rgba(76, 175, 80, 0.5);
-    transition: all 0.2s;
+    box-shadow: 0 0 20px rgba(16, 185, 129, 0.4);
+    transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
   }
 
   &::-webkit-slider-thumb:hover {
     transform: scale(1.2);
-    box-shadow: 0 0 15px rgba(76, 175, 80, 0.8);
+    box-shadow: 0 0 30px rgba(16, 185, 129, 0.6);
   }
 `;
 

@@ -1,90 +1,63 @@
 {
   "simulation_period": {
-    "start": "2026-02-17T00:00:00",
-    "end": "2026-03-19T00:00:00",
-    "duration_days": 30
+    "start": "2026-03-11T00:00:00",
+    "end": "2026-03-12T00:00:00",
+    "duration_days": 1
   },
   "overall_statistics": {
-    "total_generated_kwh": 5777.745,
-    "total_consumed_kwh": 19184.896,
-    "total_exported_kwh": 1166.628,
-    "total_imported_kwh": 14831.94,
-    "net_export_kwh": -13665.312,
-    "average_daily_generation": 192.592,
-    "average_daily_consumption": 639.497
+    "total_generated_kwh": 135.301,
+    "total_consumed_kwh": 321.826,
+    "total_exported_kwh": 30.261,
+    "total_imported_kwh": 233.392,
+    "net_export_kwh": -203.131,
+    "average_daily_generation": 135.301,
+    "average_daily_consumption": 321.826
   },
   "house_statistics": {
-    "1": {
-      "house_id": 1,
-      "total_generated_kwh": 832.824,
-      "total_consumed_kwh": 615.578,
-      "total_exported_kwh": 250.398,
-      "total_imported_kwh": 87.312,
-      "net_export_kwh": 163.086,
-      "self_sufficiency": 85.82
+    "14": {
+      "house_id": 14,
+      "total_generated_kwh": 40.388,
+      "total_consumed_kwh": 17.336,
+      "total_exported_kwh": 16.369,
+      "total_imported_kwh": 2.068,
+      "net_export_kwh": 14.301,
+      "self_sufficiency": 88.07
     },
-    "2": {
-      "house_id": 2,
-      "total_generated_kwh": 520.515,
-      "total_consumed_kwh": 1983.246,
-      "total_exported_kwh": 55.536,
-      "total_imported_kwh": 1518.268,
-      "net_export_kwh": -1462.731,
-      "self_sufficiency": 23.45
-    },
-    "3": {
-      "house_id": 3,
-      "total_generated_kwh": 1249.236,
-      "total_consumed_kwh": 865.999,
-      "total_exported_kwh": 411.268,
-      "total_imported_kwh": 106.757,
-      "net_export_kwh": 304.511,
-      "self_sufficiency": 87.67
-    },
-    "4": {
-      "house_id": 4,
-      "total_generated_kwh": 416.412,
-      "total_consumed_kwh": 5256.296,
+    "15": {
+      "house_id": 15,
+      "total_generated_kwh": 14.136,
+      "total_consumed_kwh": 189.386,
       "total_exported_kwh": 0.0,
-      "total_imported_kwh": 4839.885,
-      "net_export_kwh": -4839.885,
-      "self_sufficiency": 7.92
+      "total_imported_kwh": 175.25,
+      "net_export_kwh": -175.25,
+      "self_sufficiency": 7.46
     },
-    "5": {
-      "house_id": 5,
-      "total_generated_kwh": 624.618,
-      "total_consumed_kwh": 1377.013,
-      "total_exported_kwh": 17.618,
-      "total_imported_kwh": 799.486,
-      "net_export_kwh": -781.868,
-      "self_sufficiency": 41.94
-    },
-    "6": {
-      "house_id": 6,
-      "total_generated_kwh": 1041.03,
-      "total_consumed_kwh": 610.207,
-      "total_exported_kwh": 420.326,
-      "total_imported_kwh": 50.11,
-      "net_export_kwh": 370.216,
-      "self_sufficiency": 91.79
-    },
-    "7": {
-      "house_id": 7,
-      "total_generated_kwh": 364.36,
-      "total_consumed_kwh": 6841.843,
+    "16": {
+      "house_id": 16,
+      "total_generated_kwh": 28.272,
+      "total_consumed_kwh": 43.955,
       "total_exported_kwh": 0.0,
-      "total_imported_kwh": 6477.483,
-      "net_export_kwh": -6477.483,
-      "self_sufficiency": 5.33
+      "total_imported_kwh": 17.61,
+      "net_export_kwh": -17.61,
+      "self_sufficiency": 59.94
     },
-    "8": {
-      "house_id": 8,
-      "total_generated_kwh": 728.721,
-      "total_consumed_kwh": 1634.71,
-      "total_exported_kwh": 11.487,
-      "total_imported_kwh": 952.637,
-      "net_export_kwh": -941.15,
-      "self_sufficiency": 41.72
+    "17": {
+      "house_id": 17,
+      "total_generated_kwh": 32.311,
+      "total_consumed_kwh": 16.675,
+      "total_exported_kwh": 11.696,
+      "total_imported_kwh": 1.987,
+      "net_export_kwh": 9.708,
+      "self_sufficiency": 88.08
+    },
+    "18": {
+      "house_id": 18,
+      "total_generated_kwh": 20.194,
+      "total_consumed_kwh": 54.475,
+      "total_exported_kwh": 2.196,
+      "total_imported_kwh": 36.477,
+      "net_export_kwh": -34.281,
+      "self_sufficiency": 33.04
     }
   }
 }

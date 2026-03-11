@@ -242,7 +242,10 @@ class SimulationEngine:
             else:  # Night/morning
                 base_probability = 0.7
         
-        return np.random.random() < base_probability
+        # Deterministic based on timestamp
+        seed = int(timestamp.timestamp())
+        rng = np.random.RandomState(seed)
+        return rng.random() < base_probability
     
     def export_to_json(
         self,

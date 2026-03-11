@@ -96,6 +96,44 @@ class EnergyData(models.Model):
         return f"{self.prosumer.user.username} - {self.timestamp}"
 
 
+class EnergySimulationData(models.Model):
+    """
+    Stores comprehensive simulation data per timestep for a prosumer.
+    """
+    prosumer = models.ForeignKey(Prosumer, on_delete=models.CASCADE, related_name='simulation_data')
+    timestamp = models.DateTimeField()
+    energy_generated = models.DecimalField(max_digits=12, decimal_places=4, default=0)
+    energy_consumed = models.DecimalField(max_digits=12, decimal_places=4, default=0)
+    energy_surplus = models.DecimalField(max_digits=12, decimal_places=4, default=0)
+    
+    # Grid interaction
+    exported_to_grid = models.DecimalField(max_digits=12, decimal_places=4, default=0)
+    imported_from_grid = models.DecimalField(max_digits=12, decimal_places=4, default=0)
+    
+    # Battery state
+    battery_soc = models.DecimalField(max_digits=12, decimal_places=4, default=0)
+    battery_charged = models.DecimalField(max_digits=12, decimal_places=4, default=0)
+    battery_discharged = models.DecimalField(max_digits=12, decimal_places=4, default=0)
+    
+    # Weather context
+    solar_radiation = models.DecimalField(max_digits=10, decimal_places=4, null=True, blank=True)
+    temperature = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
+    cloud_coverage = models.DecimalField(max_digits=5, decimal_places=3, null=True, blank=True)
+    
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-timestamp']
+        indexes = [
+            models.Index(fields=['prosumer', '-timestamp']),
+            models.Index(fields=['-timestamp']),
+        ]
+        unique_together = [['prosumer', 'timestamp']]
+
+    def __str__(self):
+        return f"SimData {self.prosumer.user.username} - {self.timestamp}"
+
+
 class ProsumerSimulation(models.Model):
     """
     User-editable simulation parameters per prosumer.

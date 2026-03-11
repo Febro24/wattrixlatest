@@ -235,8 +235,25 @@ contract EnergyTrading {
      * @return prosumerId The unique ID assigned to the prosumer
      */
     function registerProsumer(string memory houseAddress) external returns (uint256 prosumerId) {
+        return _registerProsumer(msg.sender, houseAddress);
+    }
+    
+    /**
+     * @notice Registers a prosumer on behalf of an address (only owner)
+     * @param userAddress Address to register
+     * @param houseAddress Physical address of the house
+     * @return prosumerId The unique ID assigned
+     */
+    function registerProsumerFor(address userAddress, string memory houseAddress) external onlyOwner returns (uint256 prosumerId) {
+        return _registerProsumer(userAddress, houseAddress);
+    }
+    
+    /**
+     * @notice Internal registration logic
+     */
+    function _registerProsumer(address userAddress, string memory houseAddress) internal returns (uint256 prosumerId) {
         require(
-            addressToProsumerId[msg.sender] == 0,
+            addressToProsumerId[userAddress] == 0,
             "EnergyTrading: address already registered"
         );
         require(
@@ -260,9 +277,9 @@ contract EnergyTrading {
             totalEnergyBought: 0
         });
         
-        addressToProsumerId[msg.sender] = prosumerId;
+        addressToProsumerId[userAddress] = prosumerId;
         
-        emit ProsumerRegistered(prosumerId, msg.sender, houseAddress, block.timestamp);
+        emit ProsumerRegistered(prosumerId, userAddress, houseAddress, block.timestamp);
         
         return prosumerId;
     }
@@ -319,6 +336,71 @@ contract EnergyTrading {
             listingId,
             prosumerId,
             msg.sender,
+            energyAmount,
+            pricePerKWh,
+            block.timestamp
+        );
+        
+        return listingId;
+    }
+    
+    /**
+     * @notice Creates a new energy surplus listing on behalf of a prosumer (only owner)
+     * @param sellerAddress Address of the prosumer listing energy
+     * @param energyAmount Amount of energy to list (in kWh, scaled by 1e18)
+     * @param pricePerKWh Price per kWh (in wei)
+     * @param expiresInHours Number of hours until listing expires (0 for no expiration)
+     * @return listingId The unique ID of the created listing
+     */
+    function createEnergyListingFor(
+        address sellerAddress,
+        uint256 energyAmount,
+        uint256 pricePerKWh,
+        uint256 expiresInHours
+    ) external onlyOwner returns (uint256 listingId) {
+        require(
+            addressToProsumerId[sellerAddress] != 0,
+            "EnergyTrading: seller is not a registered prosumer"
+        );
+        require(
+            energyAmount >= MIN_ENERGY_AMOUNT,
+            "EnergyTrading: energy amount below minimum"
+        );
+        require(
+            energyAmount <= MAX_ENERGY_AMOUNT,
+            "EnergyTrading: energy amount above maximum"
+        );
+        require(pricePerKWh > 0, "EnergyTrading: price must be greater than zero");
+        
+        uint256 prosumerId = addressToProsumerId[sellerAddress];
+        require(prosumers[prosumerId].isActive, "EnergyTrading: prosumer is not active");
+        
+        _listingIdCounter++;
+        listingId = _listingIdCounter;
+        
+        uint256 expiresAt = expiresInHours > 0
+            ? block.timestamp + (expiresInHours * 1 hours)
+            : 0;
+        
+        listings[listingId] = EnergyListing({
+            id: listingId,
+            sellerId: prosumerId,
+            sellerAddress: sellerAddress,
+            energyAmount: energyAmount,
+            pricePerKWh: pricePerKWh,
+            createdAt: block.timestamp,
+            expiresAt: expiresAt,
+            isActive: true,
+            availableAmount: energyAmount
+        });
+        
+        prosumerListings[prosumerId].push(listingId);
+        activeListingIds.push(listingId);
+        
+        emit EnergyListingCreated(
+            listingId,
+            prosumerId,
+            sellerAddress,
             energyAmount,
             pricePerKWh,
             block.timestamp
@@ -411,6 +493,101 @@ contract EnergyTrading {
             buyerId,
             listing.sellerId,
             msg.sender,
+            listing.sellerAddress,
+            energyAmount,
+            totalPrice,
+            block.timestamp
+        );
+    }
+    
+    /**
+     * @notice Purchases energy on behalf of a prosumer (only owner)
+     * @param buyerAddress Address of the prosumer buying energy
+     * @param listingId ID of the listing to purchase from
+     * @param energyAmount Amount of energy to purchase
+     */
+    function buyEnergyFor(
+        address buyerAddress,
+        uint256 listingId,
+        uint256 energyAmount
+    ) external payable onlyOwner validListing(listingId) {
+        require(
+            addressToProsumerId[buyerAddress] != 0,
+            "EnergyTrading: buyer is not a registered prosumer"
+        );
+        
+        EnergyListing storage listing = listings[listingId];
+        
+        require(
+            energyAmount >= MIN_ENERGY_AMOUNT,
+            "EnergyTrading: purchase amount below minimum"
+        );
+        require(
+            energyAmount <= listing.availableAmount,
+            "EnergyTrading: requested amount exceeds available energy"
+        );
+        require(
+            buyerAddress != listing.sellerAddress,
+            "EnergyTrading: cannot buy from own listing"
+        );
+        
+        uint256 buyerId = addressToProsumerId[buyerAddress];
+        require(prosumers[buyerId].isActive, "EnergyTrading: buyer is not active");
+        
+        // Calculate total price and check payment
+        uint256 totalPrice = (energyAmount * listing.pricePerKWh) / 1e18;
+        require(msg.value >= totalPrice, "EnergyTrading: insufficient payment");
+        
+        // Update listing available amount
+        listing.availableAmount -= energyAmount;
+        
+        // Deactivate listing if all energy is sold
+        if (listing.availableAmount == 0) {
+            listing.isActive = false;
+            _removeFromActiveListings(listingId);
+            emit ListingDeactivated(listingId, "All energy sold");
+        }
+        
+        // Update prosumer statistics
+        prosumers[buyerId].totalEnergyBought += energyAmount;
+        prosumers[listing.sellerId].totalEnergySold += energyAmount;
+        
+        // Record transaction
+        _transactionIdCounter++;
+        uint256 transactionId = _transactionIdCounter;
+        
+        transactions[transactionId] = Transaction({
+            id: transactionId,
+            listingId: listingId,
+            buyerId: buyerId,
+            sellerId: listing.sellerId,
+            buyerAddress: buyerAddress,
+            sellerAddress: listing.sellerAddress,
+            energyAmount: energyAmount,
+            totalPrice: totalPrice,
+            timestamp: block.timestamp
+        });
+        
+        // Add transaction to both prosumers' transaction lists
+        prosumerTransactions[buyerId].push(transactionId);
+        prosumerTransactions[listing.sellerId].push(transactionId);
+        
+        // Transfer payment to seller
+        (bool success, ) = payable(listing.sellerAddress).call{value: totalPrice}("");
+        require(success, "EnergyTrading: payment transfer failed");
+        
+        // Refund excess payment to the CALLER (backend) since they are the ones who paid
+        if (msg.value > totalPrice) {
+            (success, ) = payable(msg.sender).call{value: msg.value - totalPrice}("");
+            require(success, "EnergyTrading: refund transfer failed");
+        }
+        
+        emit EnergyTraded(
+            transactionId,
+            listingId,
+            buyerId,
+            listing.sellerId,
+            buyerAddress,
             listing.sellerAddress,
             energyAmount,
             totalPrice,

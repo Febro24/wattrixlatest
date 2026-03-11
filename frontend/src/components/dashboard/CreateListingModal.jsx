@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useMutation, useQuery, useQueryClient } from 'react-query'
 import { listingsAPI, prosumerAPI, energyDataAPI, simulationAPI } from '../../services/api'
 
@@ -134,48 +135,45 @@ function CreateListingModal({ onClose }) {
   }
 
   if (loadingProsumer) {
-    return (
-      <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-        <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-6">
-          <div className="animate-pulse">Loading...</div>
+    return createPortal(
+      <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-[9999]">
+        <div className="glass-card max-w-md w-full p-8 border-none scale-in-center">
+          <div className="animate-pulse text-slate-500 font-bold uppercase tracking-widest text-xs text-center">Initializing...</div>
         </div>
-      </div>
+      </div>,
+      document.body
     )
   }
 
-  return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-      <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-6">
-        <h2 className="text-xl font-bold text-gray-900 mb-4">Create Energy Listing</h2>
+  return createPortal(
+    <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-[9999] transition-all">
+      <div className="glass-card max-w-md w-full p-8 border-none scale-in-center overflow-hidden">
+        <h2 className="text-xl font-black text-slate-900 dark:text-white mb-6 uppercase tracking-tight">Create Energy Listing</h2>
 
         {/* Current surplus: same source as House card (live simulation when available) */}
-        <div className="mb-4 bg-blue-50 border border-blue-200 text-blue-800 px-4 py-3 rounded">
-          <div className="text-sm font-medium mb-1">Current Energy Status</div>
+        <div className="mb-6 bg-primary-500/5 dark:bg-primary-500/10 border border-primary-500/10 dark:border-primary-500/20 text-slate-700 dark:text-slate-300 px-4 py-4 rounded-2xl">
+          <div className="text-[10px] font-black uppercase tracking-widest mb-2 text-primary-500">Current Energy Status</div>
           <div className="text-sm">
-            <div>
-              Current Surplus: <span className="font-semibold">{currentSurplus.toFixed(3)} kWh</span>
+            <div className="flex justify-between items-center">
+              <span className="font-bold">Current Surplus:</span>
+              <span className="font-black text-emerald-600 dark:text-emerald-400">{currentSurplus.toFixed(3)} kWh</span>
             </div>
-            <div className="text-xs mt-1 text-blue-600">
+            <div className="text-[10px] mt-2 text-slate-500 dark:text-slate-400 font-medium">
               {currentSurplus > 0
-                ? `You can create a listing for up to ${currentSurplus.toFixed(3)} kWh (minimum ${MIN_LISTING_KWH} kWh required by contract).`
-                : 'No surplus available. Run simulation to generate energy.'}
+                ? `Limit: ${currentSurplus.toFixed(3)} kWh (min ${MIN_LISTING_KWH} kWh)`
+                : 'No surplus detected. Activate simulation node.'}
             </div>
             {currentSurplus > 0 && currentSurplus < MIN_LISTING_KWH && (
-              <div className="text-xs mt-2 text-amber-700 font-medium">
-                Listing requires at least {MIN_LISTING_KWH} kWh. Your current surplus is {currentSurplus.toFixed(3)} kWh. Run the simulation to generate more.
+              <div className="text-[10px] mt-2 text-rose-500 font-bold uppercase tracking-tight">
+                CRITICAL: MINIMUM {MIN_LISTING_KWH} kWh REQUIRED
               </div>
             )}
           </div>
         </div>
 
         {error && (
-          <div className="mb-4 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded">
-            <div className="font-medium mb-1">{error}</div>
-            {error.includes('Available:') && (
-              <div className="text-xs mt-1 text-red-600">
-                Check your current surplus above or run simulation to generate more energy.
-              </div>
-            )}
+          <div className="mb-6 bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 px-4 py-3 rounded-xl text-[10px] font-black uppercase tracking-tight">
+            LISTING_ERROR: {error}
           </div>
         )}
 
@@ -183,7 +181,7 @@ function CreateListingModal({ onClose }) {
           <div>
             <label
               htmlFor="energyAmount"
-              className="block text-sm font-medium text-gray-700 mb-1"
+              className="block text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-2 px-1"
             >
               Energy Amount (kWh)
             </label>
@@ -195,7 +193,7 @@ function CreateListingModal({ onClose }) {
               required
               value={energyAmount}
               onChange={(e) => setEnergyAmount(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-primary-500 focus:border-primary-500"
+              className="w-full bg-black/5 dark:bg-white/5 border border-black/10 dark:border-white/10 rounded-xl px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500 focus:bg-black/10 dark:focus:bg-white/[0.08] transition-all placeholder:text-slate-400 dark:placeholder:text-slate-700 text-sm font-medium"
               placeholder="e.g. 0.5"
               title={`Minimum ${MIN_LISTING_KWH} kWh (blockchain requirement)`}
             />
@@ -204,7 +202,7 @@ function CreateListingModal({ onClose }) {
           <div>
             <label
               htmlFor="pricePerKwh"
-              className="block text-sm font-medium text-gray-700 mb-1"
+              className="block text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-2 px-1"
             >
               Price per kWh (ETH)
             </label>
@@ -216,31 +214,32 @@ function CreateListingModal({ onClose }) {
               required
               value={pricePerKwh}
               onChange={(e) => setPricePerKwh(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-primary-500 focus:border-primary-500"
+              className="w-full bg-black/5 dark:bg-white/5 border border-black/10 dark:border-white/10 rounded-xl px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500 focus:bg-black/10 dark:focus:bg-white/[0.08] transition-all placeholder:text-slate-400 dark:placeholder:text-slate-700 text-sm font-medium"
               placeholder="0.001"
             />
           </div>
 
-          <div className="flex space-x-3 pt-4">
+          <div className="flex space-x-4 pt-6">
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50"
+              className="flex-1 px-4 py-3 glass text-slate-600 dark:text-slate-400 hover:bg-black/5 dark:hover:bg-white/10 rounded-xl transition-all border border-black/10 dark:border-white/10 text-[10px] font-black uppercase tracking-widest"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isLoading || currentSurplus < MIN_LISTING_KWH}
-              className="flex-1 px-4 py-2 bg-primary-600 text-white rounded-md hover:bg-primary-700 disabled:opacity-50"
+              className="flex-1 px-4 py-3 bg-primary-500 hover:bg-primary-600 text-white rounded-xl shadow-lg shadow-primary-500/20 transition-all transform active:scale-95 disabled:opacity-30 disabled:grayscale text-[10px] font-black uppercase tracking-widest"
               title={currentSurplus < MIN_LISTING_KWH ? `Need at least ${MIN_LISTING_KWH} kWh surplus` : undefined}
             >
-              {isLoading ? 'Creating...' : 'Create Listing'}
+              {isLoading ? 'Encrypting...' : 'Deploy Listing'}
             </button>
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }
 

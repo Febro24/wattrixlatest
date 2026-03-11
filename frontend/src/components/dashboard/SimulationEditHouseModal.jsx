@@ -52,70 +52,70 @@ function SimulationEditHouseModal({ isOpen, onClose, house, liveMetrics, onSucce
   if (!isOpen) return null
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto" aria-modal="true" role="dialog">
+    <div className="fixed inset-0 z-[1000] overflow-y-auto" aria-modal="true" role="dialog">
       <div className="flex min-h-screen items-center justify-center p-4">
-        <div className="fixed inset-0 bg-black/50" aria-hidden="true" onClick={onClose} />
-        <div className="relative z-10 w-full max-w-md rounded-lg bg-white shadow-xl">
-          <div className="p-6">
-            <h2 className="text-xl font-bold text-gray-900 mb-1">
-              Edit simulation – House {house?.id}
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm" aria-hidden="true" onClick={onClose} />
+        <div className="relative z-10 w-full max-w-md glass-card border-none scale-in-center overflow-hidden">
+          <div className="p-8">
+            <h2 className="text-xl font-black text-slate-900 dark:text-white mb-2 uppercase tracking-tight">
+              Edit Simulation Node {house?.id}
             </h2>
-            <p className="text-sm text-gray-500 mb-4">
-              Changes apply to the live simulation only; historical data is not modified.
+            <p className="text-[10px] text-slate-500 font-bold uppercase tracking-widest mb-8">
+              Live simulation throughput adjustments.
             </p>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Solar capacity (kW)</label>
+                <label className="block text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-2 px-1">Solar capacity (kW)</label>
                 <input
                   type="number"
                   min="0"
                   step="0.1"
                   value={form.solar_capacity_kw}
                   onChange={(e) => handleChange('solar_capacity_kw', e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-primary-500 focus:border-primary-500"
+                  className="w-full bg-black/5 dark:bg-white/5 border border-black/10 dark:border-white/10 rounded-xl px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500 focus:bg-black/10 dark:focus:bg-white/[0.08] transition-all placeholder:text-slate-400 dark:placeholder:text-slate-700 text-sm font-medium"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Base load (kW)</label>
+                <label className="block text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-2 px-1">Base load (kW)</label>
                 <input
                   type="number"
                   min="0"
                   step="0.01"
                   value={form.base_load_kw}
                   onChange={(e) => handleChange('base_load_kw', e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-primary-500 focus:border-primary-500"
+                  className="w-full bg-black/5 dark:bg-white/5 border border-black/10 dark:border-white/10 rounded-xl px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500 focus:bg-black/10 dark:focus:bg-white/[0.08] transition-all placeholder:text-slate-400 dark:placeholder:text-slate-700 text-sm font-medium"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Battery capacity (kWh)</label>
+                <label className="block text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-2 px-1">Battery capacity (kWh)</label>
                 <input
                   type="number"
                   min="0"
                   step="0.1"
                   value={form.battery_capacity_kwh}
                   onChange={(e) => handleChange('battery_capacity_kwh', e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-primary-500 focus:border-primary-500"
+                  className="w-full bg-black/5 dark:bg-white/5 border border-black/10 dark:border-white/10 rounded-xl px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500 focus:bg-black/10 dark:focus:bg-white/[0.08] transition-all placeholder:text-slate-400 dark:placeholder:text-slate-700 text-sm font-medium"
                 />
               </div>
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex justify-end gap-4 pt-6">
                 <button
                   type="button"
                   onClick={onClose}
-                  className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50"
+                  className="px-6 py-3 glass text-slate-600 dark:text-slate-400 hover:bg-black/5 dark:hover:bg-white/10 rounded-xl transition-all border border-black/10 dark:border-white/10 text-[10px] font-black uppercase tracking-widest"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={updateMutation.isLoading}
-                  className="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-md hover:bg-primary-700 disabled:opacity-50"
+                  className="px-6 py-3 bg-primary-500 hover:bg-primary-600 text-white rounded-xl shadow-lg shadow-primary-500/20 transition-all transform active:scale-95 disabled:opacity-30 disabled:grayscale text-[10px] font-black uppercase tracking-widest"
                 >
-                  {updateMutation.isLoading ? 'Saving...' : 'Save'}
+                  {updateMutation.isLoading ? 'Syncing...' : 'Save Parameters'}
                 </button>
               </div>
               {updateMutation.isError && (
-                <p className="text-sm text-red-600">
-                  {updateMutation.error?.response?.data?.error || 'Save failed'}
+                <p className="text-[10px] font-black text-rose-500 uppercase tracking-tight mt-4 text-center">
+                  SYNC_ERROR: {updateMutation.error?.response?.data?.error || 'Save failed'}
                 </p>
               )}
             </form>

@@ -119,13 +119,10 @@ class SolarPanel:
             Factor between 0 and 1
         """
         # Simplified: bell curve centered at noon
-        if 6 <= hour <= 18:  # Daytime hours
-            # Peak at noon (hour 12)
-            peak_hour = 12
-            width = 6  # Hours from peak to near-zero
-            factor = np.exp(-0.5 * ((hour - peak_hour) / width) ** 2)
-        else:
-            factor = 0.0
+        # Peak at noon (hour 12)
+        peak_hour = 12
+        width = 6  # Hours from peak to near-zero
+        factor = np.exp(-0.5 * ((hour - peak_hour) / width) ** 2)
         
         # Seasonal variation (higher in summer)
         seasonal_factor = 0.8 + 0.2 * np.cos(2 * np.pi * (day_of_year - 172) / 365)
@@ -292,8 +289,14 @@ class SmartHouse:
             timestamp, solar_radiation, temperature, cloud_coverage
         )
         
-        # Add some randomness to consumption
-        random_factor = np.random.uniform(0.85, 1.15)
+        # Add some randomness to consumption (deterministic based on timestamp to avoid jumping values)
+        # Using a seed derived from timestamp and house_id for stability
+        # Note: we use int(timestamp.timestamp()) // 360 for 6-minute stability if passed as such,
+        # but the timestamp itself is the source of truth.
+        seed = int(timestamp.timestamp()) + self.house_id
+        rng = np.random.RandomState(seed)
+        random_factor = rng.uniform(0.85, 1.15)
+        
         consumption_kwh = self.consumption_profile.calculate_consumption(
             timestamp, random_factor, occupancy
         )

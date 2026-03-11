@@ -6,7 +6,6 @@ Listens to smart contract events and syncs data to the database.
 import logging
 from typing import Optional
 from web3 import Web3
-from web3.middleware import geth_poa_middleware
 from django.conf import settings
 from django.utils import timezone
 

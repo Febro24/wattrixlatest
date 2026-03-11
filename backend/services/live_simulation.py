@@ -129,7 +129,11 @@ def get_current_state(user=None, all_houses=False) -> List[Dict[str, Any]]:
         engine.set_weather_override(**_weather_overrides)
         
     now = datetime.now()
-    step_data = engine.run_single_timestep(timestamp=now, update_state=False)
+    # Round to 6 minutes: ensure values stay constant within a 6-minute window
+    minutes = (now.minute // 6) * 6
+    rounded_now = now.replace(minute=minutes, second=0, microsecond=0)
+    
+    step_data = engine.run_single_timestep(timestamp=rounded_now, update_state=False)
     result = []
     for i, d in enumerate(step_data):
         hid = d['house_id']
@@ -184,7 +188,11 @@ def update_house(user, house_id: int, solar_capacity_kw: Optional[float] = None,
     engine.house_overrides = dict(_house_overrides)
     engine.apply_overrides()
     now = datetime.now()
-    step_data = engine.run_single_timestep(timestamp=now, update_state=False)
+    # Round to 6 minutes: ensure values stay constant within a 6-minute window
+    minutes = (now.minute // 6) * 6
+    rounded_now = now.replace(minute=minutes, second=0, microsecond=0)
+    
+    step_data = engine.run_single_timestep(timestamp=rounded_now, update_state=False)
     house_obj = next((h for h in engine.houses if h.house_id == house_id), None)
     for d in step_data:
         if d['house_id'] == house_id:
@@ -233,16 +241,16 @@ def update_weather(solar_radiation: Optional[float] = None,
     # Run a quick check to get current weather stats
     # We do a 'dry run' timestep to fetch what the engine sees
     now = datetime.now()
+    # Round to 6 minutes: ensure values stay constant within a 6-minute window
+    minutes = (now.minute // 6) * 6
+    rounded_now = now.replace(minute=minutes, second=0, microsecond=0)
+    
     # Ensure overrides are applied
-    if engine.weather_overrides:
-        # If we have overrides, we can just return them combined with whatever matches
-        pass
-
-    # Return the effective weather from a single step
-    # We use the internal engine logic to resolve (base + override)
-    # But since we just set overrides, we can inspect them or run a step.
-    # Running a step is safer to ensure we see exactly what houses see.
-    step_data = engine.run_single_timestep(timestamp=now, update_state=False)
+    # Ensure weather overrides are applied
+    if _weather_overrides:
+        engine.set_weather_override(**_weather_overrides)
+        
+    step_data = engine.run_single_timestep(timestamp=rounded_now, update_state=False)
     if not step_data:
         return {}
         

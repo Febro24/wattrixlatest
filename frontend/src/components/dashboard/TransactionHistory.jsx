@@ -32,90 +32,69 @@ function TransactionHistory({ prosumerId }) {
   const transactions = data?.results || []
 
   return (
-    <div className="bg-white rounded-lg shadow p-6">
-      <h2 className="text-xl font-bold text-gray-900 mb-4">
-        Transaction History
-      </h2>
-
+    <div className="bg-transparent">
       {transactions.length === 0 ? (
-        <div className="text-center py-8 text-gray-500">
-          No transactions yet
+        <div className="text-center py-8 text-slate-500 dark:text-slate-400 font-medium">
+          No transactions detected in ledger
         </div>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
-              <tr>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Time
-                </th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Type
-                </th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Counterparty
-                </th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Amount (kWh)
-                </th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Price (wei/kWh)
-                </th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Total (wei)
-                </th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  CO₂ Saved
-                </th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Invoice
-                </th>
+        <div className="overflow-x-auto custom-scrollbar">
+          <table className="min-w-full divide-y divide-black/5 dark:divide-white/5">
+            <thead>
+              <tr className="border-b border-black/5 dark:border-white/5">
+                {[
+                  'Time', 'Type', 'Counterparty', 'Amount (kWh)', 'Price', 'Total', 'CO₂ Saved', 'Invoice'
+                ].map((header) => (
+                  <th key={header} className="px-4 py-4 text-left text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest bg-black/5 dark:bg-white/5 first:rounded-l-xl last:rounded-r-xl">
+                    {header}
+                  </th>
+                ))}
               </tr>
             </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
+            <tbody className="divide-y divide-black/5 dark:divide-white/5">
               {transactions.map((tx) => {
                 const isBuyer = tx.buyer_id === prosumerId
                 const counterparty = isBuyer ? tx.seller_username : tx.buyer_username
                 const type = isBuyer ? 'Buy' : 'Sell'
-                const typeColor = isBuyer ? 'text-green-600' : 'text-blue-600'
+                const typeColor = isBuyer ? 'text-emerald-600 dark:text-emerald-400' : 'text-sky-600 dark:text-sky-400'
                 const hasTradeId = !!tx.trade_id
 
                 return (
-                  <tr key={tx.id} className="hover:bg-gray-50">
-                    <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
+                  <tr key={tx.id} className="hover:bg-black/5 dark:hover:bg-white/5 transition-colors group">
+                    <td className="px-4 py-4 whitespace-nowrap text-xs font-medium text-slate-600 dark:text-slate-300">
                       {format(parseISO(tx.timestamp), 'MMM dd, HH:mm')}
                     </td>
-                    <td className={`px-4 py-3 whitespace-nowrap text-sm font-medium ${typeColor}`}>
+                    <td className={`px-4 py-4 whitespace-nowrap text-xs font-black uppercase tracking-tight ${typeColor}`}>
                       {type}
                     </td>
-                    <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
+                    <td className="px-4 py-4 whitespace-nowrap text-xs font-bold text-slate-900 dark:text-white">
                       {counterparty}
                     </td>
-                    <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
-                      {parseFloat(tx.energy_amount).toFixed(3)}
+                    <td className="px-4 py-4 whitespace-nowrap text-xs font-medium text-slate-600 dark:text-slate-300">
+                      {parseFloat(tx.energy_amount).toFixed(2)}
                     </td>
-                    <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
+                    <td className="px-4 py-4 whitespace-nowrap text-xs text-slate-500 dark:text-slate-400">
                       {parseFloat(tx.price_per_kwh).toLocaleString()}
                     </td>
-                    <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
+                    <td className="px-4 py-4 whitespace-nowrap text-xs font-bold text-slate-900 dark:text-white">
                       {parseFloat(tx.total_price).toLocaleString()}
                     </td>
-                    <td className="px-4 py-3 whitespace-nowrap text-sm text-green-600 font-medium">
+                    <td className="px-4 py-4 whitespace-nowrap text-xs text-emerald-600 dark:text-emerald-400 font-bold">
                       {tx.co2_saved ? `${parseFloat(tx.co2_saved).toFixed(3)} kg` : '-'}
                     </td>
-                    <td className="px-4 py-3 whitespace-nowrap text-sm">
+                    <td className="px-4 py-4 whitespace-nowrap text-sm">
                       {hasTradeId ? (
                         <button
                           onClick={() => {
                             setSelectedTradeId(tx.trade_id)
                             setShowInvoice(true)
                           }}
-                          className="text-primary-600 hover:text-primary-800 hover:underline"
+                          className="px-3 py-1 text-[10px] font-black uppercase tracking-widest bg-primary-500/10 text-primary-600 dark:text-primary-400 border border-primary-500/20 rounded-lg hover:bg-primary-500 hover:text-white transition-all"
                         >
                           View
                         </button>
                       ) : (
-                        <span className="text-gray-400">-</span>
+                        <span className="text-slate-300 dark:text-slate-700">-</span>
                       )}
                     </td>
                   </tr>
@@ -140,5 +119,6 @@ function TransactionHistory({ prosumerId }) {
     </div>
   )
 }
+
 
 export default TransactionHistory

@@ -1,13 +1,11 @@
-"""
-Web3 service for interacting with EnergyTrading smart contract.
-"""
+# Web3 service for interacting with EnergyTrading smart contract.
 import logging
 from typing import Dict, Optional, List, Any
 
 from django.conf import settings
 from web3 import Web3
 from web3.exceptions import ContractLogicError
-from web3.middleware import geth_poa_middleware
+from web3.middleware import ExtraDataToPOAMiddleware
 
 logger = logging.getLogger(__name__)
 
@@ -25,7 +23,7 @@ class Web3Service:
         self.w3 = Web3(Web3.HTTPProvider(config['WEB3_PROVIDER_URL']))
         
         # Add POA middleware for Polygon (required for testnets)
-        self.w3.middleware_onion.inject(geth_poa_middleware, layer=0)
+        self.w3.middleware_onion.inject(ExtraDataToPOAMiddleware, layer=0)
         
         # Verify connection
         if not self.w3.is_connected():
@@ -65,6 +63,16 @@ class Web3Service:
             },
             {
                 "inputs": [
+                    {"internalType": "address", "name": "userAddress", "type": "address"},
+                    {"internalType": "string", "name": "houseAddress", "type": "string"}
+                ],
+                "name": "registerProsumerFor",
+                "outputs": [{"internalType": "uint256", "name": "prosumerId", "type": "uint256"}],
+                "stateMutability": "nonpayable",
+                "type": "function"
+            },
+            {
+                "inputs": [
                     {"internalType": "uint256", "name": "energyAmount", "type": "uint256"},
                     {"internalType": "uint256", "name": "pricePerKWh", "type": "uint256"},
                     {"internalType": "uint256", "name": "expiresInHours", "type": "uint256"}
@@ -76,10 +84,33 @@ class Web3Service:
             },
             {
                 "inputs": [
+                    {"internalType": "address", "name": "sellerAddress", "type": "address"},
+                    {"internalType": "uint256", "name": "energyAmount", "type": "uint256"},
+                    {"internalType": "uint256", "name": "pricePerKWh", "type": "uint256"},
+                    {"internalType": "uint256", "name": "expiresInHours", "type": "uint256"}
+                ],
+                "name": "createEnergyListingFor",
+                "outputs": [{"internalType": "uint256", "name": "", "type": "uint256"}],
+                "stateMutability": "nonpayable",
+                "type": "function"
+            },
+            {
+                "inputs": [
                     {"internalType": "uint256", "name": "listingId", "type": "uint256"},
                     {"internalType": "uint256", "name": "energyAmount", "type": "uint256"}
                 ],
                 "name": "buyEnergy",
+                "outputs": [],
+                "stateMutability": "payable",
+                "type": "function"
+            },
+            {
+                "inputs": [
+                    {"internalType": "address", "name": "buyerAddress", "type": "address"},
+                    {"internalType": "uint256", "name": "listingId", "type": "uint256"},
+                    {"internalType": "uint256", "name": "energyAmount", "type": "uint256"}
+                ],
+                "name": "buyEnergyFor",
                 "outputs": [],
                 "stateMutability": "payable",
                 "type": "function"
@@ -178,6 +209,13 @@ class Web3Service:
                 ],
                 "name": "EnergyTraded",
                 "type": "event"
+            },
+            {
+                "inputs": [],
+                "name": "owner",
+                "outputs": [{"internalType": "address", "name": "", "type": "address"}],
+                "stateMutability": "view",
+                "type": "function"
             }
         ]
     
@@ -285,7 +323,7 @@ class Web3Service:
 
         try:
             signed_txn = self.w3.eth.account.sign_transaction(transaction, self.private_key)
-            tx_hash = self.w3.eth.send_raw_transaction(signed_txn.rawTransaction)
+            tx_hash = self.w3.eth.send_raw_transaction(signed_txn.raw_transaction)
             receipt = self.w3.eth.wait_for_transaction_receipt(tx_hash)
 
             # Get prosumer ID from event
@@ -309,6 +347,65 @@ class Web3Service:
         except Exception as e:
             logger.error(f"Error in register_prosumer transaction: {e}", exc_info=True)
             return {"success": False, "error": str(e)}
+
+    def register_prosumer_for(self, user_address: str, house_address: str) -> Dict:
+        """
+        Register a prosumer on behalf of an address (only owner/backend).
+        
+        Args:
+            user_address: Address to register
+            house_address: Physical address of the house
+            
+        Returns:
+            Dict with transaction result
+        """
+        if not self.contract:
+            raise ValueError("Contract not initialized")
+        
+        target_account = self.get_account(user_address)
+        backend_address = self.w3.eth.account.from_key(self.private_key).address
+        
+        # Build transaction using registerProsumerFor
+        transaction = self.contract.functions.registerProsumerFor(target_account, house_address).build_transaction({
+            'from': backend_address,
+            'nonce': self.w3.eth.get_transaction_count(backend_address),
+            'gas': 300000,
+            'gasPrice': self.w3.eth.gas_price,
+        })
+        
+        try:
+            signed_txn = self.w3.eth.account.sign_transaction(transaction, self.private_key)
+            tx_hash = self.w3.eth.send_raw_transaction(signed_txn.raw_transaction)
+            receipt = self.w3.eth.wait_for_transaction_receipt(tx_hash)
+
+            formatted = self._format_tx_receipt_with_events(receipt, "ProsumerRegistered")
+            formatted["success"] = True
+            logger.info(f"Prosumer registered for {user_address} by owner. ProsumerId={formatted.get('event_data', {}).get('prosumerId')}")
+            return formatted
+
+        except Exception as e:
+            logger.error(f"Error in register_prosumer_for: {e}", exc_info=True)
+            return {"success": False, "error": str(e)}
+
+    def ensure_backend_registered(self) -> Optional[int]:
+        """
+        Check if backend account is registered as a prosumer, register if not.
+        Returns prosumer_id.
+        """
+        if not self.contract or not self.private_key:
+            return None
+            
+        backend_address = self.w3.eth.account.from_key(self.private_key).address
+        prosumer_id = self.get_prosumer_id(backend_address)
+        
+        if prosumer_id:
+            return prosumer_id
+            
+        logger.info(f"Registering backend address {backend_address} as default prosumer...")
+        result = self.register_prosumer(backend_address, "Wattrix System Account")
+        if result.get("success"):
+            return result.get("prosumer_id")
+        return None
     
     def get_prosumer_id(self, wallet_address: str) -> Optional[int]:
         """Get blockchain prosumer ID for a wallet address."""
@@ -393,12 +490,19 @@ class Web3Service:
         if not self.contract:
             raise ValueError("Contract not initialized")
 
+        # Ensure backend address is a registered prosumer
+        self.ensure_backend_registered()
+
         self._ensure_private_key()
 
         account = self.get_account(wallet_address)
+        backend_address = self.w3.eth.account.from_key(self.private_key).address
 
         # Prepare function call
-        fn = self.contract.functions.createEnergyListing(
+        # Use createEnergyListingFor so the user address is registered as the seller on-chain
+        # even though the backend signs the transaction.
+        fn = self.contract.functions.createEnergyListingFor(
+            account,
             energy_amount,
             price_per_kwh,
             expires_in_hours,
@@ -406,43 +510,43 @@ class Web3Service:
 
         # Estimate gas for safety and revert pre-checks
         try:
-            gas_estimate = fn.estimate_gas({"from": account})
+            gas_estimate = fn.estimate_gas({"from": backend_address})
         except ContractLogicError as e:
-            logger.error(f"createEnergyListing reverted during estimation: {e}", exc_info=True)
+            logger.error(f"createEnergyListingFor reverted during estimation: {e}", exc_info=True)
             return {"success": False, "error": f"Contract reverted: {str(e)}"}
         except Exception as e:
-            logger.error(f"Gas estimation failed for createEnergyListing: {e}", exc_info=True)
+            logger.error(f"Gas estimation failed for createEnergyListingFor: {e}", exc_info=True)
             gas_estimate = 250000  # fall back to a sane upper bound
 
         tx_params = self._build_common_tx_params(
-            account=account,
+            account=backend_address,
             gas=int(gas_estimate * 1.2),  # add 20% safety margin
         )
 
         try:
             transaction = fn.build_transaction(tx_params)
             signed_txn = self.w3.eth.account.sign_transaction(transaction, self.private_key)
-            tx_hash = self.w3.eth.send_raw_transaction(signed_txn.rawTransaction)
+            tx_hash = self.w3.eth.send_raw_transaction(signed_txn.raw_transaction)
             logger.info(
-                f"Sent createEnergyListing tx_hash={tx_hash.hex()} "
-                f"from={account}, energy_amount={energy_amount}, price_per_kwh={price_per_kwh}"
+                f"Sent createEnergyListingFor tx_hash={tx_hash.hex()} "
+                f"for={account}, energy_amount={energy_amount}, price_per_kwh={price_per_kwh}"
             )
             receipt = self.w3.eth.wait_for_transaction_receipt(tx_hash)
 
             result = self._format_tx_receipt_with_events(receipt, "EnergyListingCreated")
             result["success"] = True
             logger.info(
-                "Energy listing created on-chain. "
+                "Energy listing created on-chain via proxy. "
                 f"listing_event={result['event_data']}, tx_hash={result['tx_hash']}, "
                 f"block={result['block_number']}, gas_used={result['gas_used']}"
             )
             return result
 
         except ContractLogicError as e:
-            logger.error(f"createEnergyListing reverted: {e}", exc_info=True)
+            logger.error(f"createEnergyListingFor reverted: {e}", exc_info=True)
             return {"success": False, "error": f"Contract reverted: {str(e)}"}
         except Exception as e:
-            logger.error(f"Error sending createEnergyListing transaction: {e}", exc_info=True)
+            logger.error(f"Error sending createEnergyListingFor transaction: {e}", exc_info=True)
             return {"success": False, "error": str(e)}
 
     def buy_energy(
@@ -467,13 +571,17 @@ class Web3Service:
         if not self.contract:
             raise ValueError("Contract not initialized")
 
-        self._ensure_private_key()
-
         account = self.get_account(wallet_address)
+        backend_address = self.w3.eth.account.from_key(self.private_key).address
+
+        # Ensure backend address is a registered prosumer
+        self.ensure_backend_registered()
+
+        self._ensure_private_key()
 
         # Validate on-chain wallet balance before attempting tx
         try:
-            onchain_balance = self.w3.eth.get_balance(account)
+            onchain_balance = self.w3.eth.get_balance(backend_address)
             # Rough upper bound: price + 2x typical gas cost at current gasPrice
             gas_price = self.w3.eth.gas_price
             # Assume up to 300k gas for safety
@@ -482,7 +590,7 @@ class Web3Service:
             if onchain_balance < required_balance:
                 logger.warning(
                     "Insufficient on-chain balance for buyEnergy. "
-                    f"account={account}, balance={onchain_balance}, required>={required_balance}"
+                    f"account={backend_address}, balance={onchain_balance}, required>={required_balance}"
                 )
                 return {
                     "success": False,
@@ -491,24 +599,25 @@ class Web3Service:
                     "required_min_balance": required_balance,
                 }
         except Exception as e:
-            logger.error(f"Failed to check on-chain balance for {account}: {e}", exc_info=True)
+            logger.error(f"Failed to check on-chain balance for {backend_address}: {e}", exc_info=True)
             # Do not proceed if we cannot safely validate balance
             return {"success": False, "error": "Failed to validate on-chain wallet balance"}
 
-        fn = self.contract.functions.buyEnergy(listing_id, energy_amount)
+        # Use buyEnergyFor so the user address is registered as the buyer on-chain
+        fn = self.contract.functions.buyEnergyFor(account, listing_id, energy_amount)
 
         # Estimate gas with payment value
         try:
-            gas_estimate = fn.estimate_gas({"from": account, "value": total_price})
+            gas_estimate = fn.estimate_gas({"from": backend_address, "value": total_price})
         except ContractLogicError as e:
-            logger.error(f"buyEnergy reverted during estimation: {e}", exc_info=True)
+            logger.error(f"buyEnergyFor reverted during estimation: {e}", exc_info=True)
             return {"success": False, "error": f"Contract reverted: {str(e)}"}
         except Exception as e:
-            logger.error(f"Gas estimation failed for buyEnergy: {e}", exc_info=True)
+            logger.error(f"Gas estimation failed for buyEnergyFor: {e}", exc_info=True)
             gas_estimate = 300000
 
         tx_params = self._build_common_tx_params(
-            account=account,
+            account=backend_address,
             value=total_price,
             gas=int(gas_estimate * 1.2),
         )
@@ -516,9 +625,9 @@ class Web3Service:
         try:
             transaction = fn.build_transaction(tx_params)
             signed_txn = self.w3.eth.account.sign_transaction(transaction, self.private_key)
-            tx_hash = self.w3.eth.send_raw_transaction(signed_txn.rawTransaction)
+            tx_hash = self.w3.eth.send_raw_transaction(signed_txn.raw_transaction)
             logger.info(
-                f"Sent buyEnergy tx_hash={tx_hash.hex()} from={account}, "
+                f"Sent buyEnergyFor tx_hash={tx_hash.hex()} for={account}, "
                 f"listing_id={listing_id}, energy_amount={energy_amount}, "
                 f"total_price={total_price}"
             )
@@ -527,17 +636,17 @@ class Web3Service:
             result = self._format_tx_receipt_with_events(receipt, "EnergyTraded")
             result["success"] = True
             logger.info(
-                "Energy trade executed on-chain. "
+                "Energy trade executed on-chain via proxy. "
                 f"trade_event={result['event_data']}, tx_hash={result['tx_hash']}, "
                 f"block={result['block_number']}, gas_used={result['gas_used']}"
             )
             return result
 
         except ContractLogicError as e:
-            logger.error(f"buyEnergy reverted: {e}", exc_info=True)
+            logger.error(f"buyEnergyFor reverted: {e}", exc_info=True)
             return {"success": False, "error": f"Contract reverted: {str(e)}"}
         except Exception as e:
-            logger.error(f"Error sending buyEnergy transaction: {e}", exc_info=True)
+            logger.error(f"Error sending buyEnergyFor transaction: {e}", exc_info=True)
             return {"success": False, "error": str(e)}
 
 

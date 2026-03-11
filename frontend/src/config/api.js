@@ -12,24 +12,28 @@ export const API_ENDPOINTS = {
   PROSUMER_FORECAST: (id) => `/energy/prosumers/${id}/forecast/`,
   ENERGY_DATA: '/energy/energy-data/',
   ENERGY_DATA_SUMMARY: '/energy/energy-data/summary/',
+  SIMULATION_DATA: '/energy/simulation-data/',
+  SIMULATION_DATA_SUMMARY: '/energy/simulation-data/summary/',
   LISTINGS: '/energy/listings/',
   TRANSACTIONS: '/energy/transactions/',
   ENERGY_REQUEST: '/energy/request/',
   ALL_DATA: '/energy/all-data/',
   TRADE_INVOICE: (tradeId) => `/energy/trades/${tradeId}/invoice/`,
-  
+
   // Wallet
   WALLET: '/energy/wallet/',
   WALLET_TRANSACTIONS: '/energy/wallet/transactions/',
   WALLET_TOPUP: '/energy/wallet/topup/',
-  
+
   // Authentication
   AUTH_TOKEN: '/users/api-token-auth/',
   AUTH_SIGNUP: '/users/signup/',
   AUTH_METAMASK_MESSAGE: '/users/login/metamask/message/',
   AUTH_METAMASK_LOGIN: '/users/login/metamask/',
   AUTH_LINK_WALLET: '/users/link-wallet/',
-  
+  AUTH_DELETE_ACCOUNT: '/users/delete-account/',
+
+
   // Blockchain
   BLOCKCHAIN_STATUS: '/blockchain/status/',
   BLOCKCHAIN_PROSUMER_ID: '/blockchain/prosumer-id/',

@@ -118,6 +118,8 @@ class SimulationPersistenceService:
                 stats['errors'] += 1
                 return
         
+        from backend.apps.energy_trading.models import EnergySimulationData
+        
         # Parse timestamp
         timestamp_str = record.get('timestamp')
         if not timestamp_str:
@@ -137,12 +139,31 @@ class SimulationPersistenceService:
             stats['errors'] += 1
             return
         
-        # Get or create energy data record
+        # Get or create energy simulation data record
         energy_generated = Decimal(str(record.get('energy_generated', 0)))
         energy_consumed = Decimal(str(record.get('energy_consumed', 0)))
         energy_surplus = Decimal(str(record.get('energy_surplus', 0)))
         
-        energy_data, created = EnergyData.objects.get_or_create(
+        sim_data, created = EnergySimulationData.objects.update_or_create(
+            prosumer=prosumer,
+            timestamp=timestamp,
+            defaults={
+                'energy_generated': energy_generated,
+                'energy_consumed': energy_consumed,
+                'energy_surplus': energy_surplus,
+                'exported_to_grid': Decimal(str(record.get('exported_to_grid', 0))),
+                'imported_from_grid': Decimal(str(record.get('imported_from_grid', 0))),
+                'battery_soc': Decimal(str(record.get('battery_soc', 0))),
+                'battery_charged': Decimal(str(record.get('battery_charged', 0))),
+                'battery_discharged': Decimal(str(record.get('battery_discharged', 0))),
+                'solar_radiation': Decimal(str(record.get('solar_radiation', 0))) if record.get('solar_radiation') is not None else None,
+                'temperature': Decimal(str(record.get('temperature', 0))) if record.get('temperature') is not None else None,
+                'cloud_coverage': Decimal(str(record.get('cloud_coverage', 0))) if record.get('cloud_coverage') is not None else None,
+            }
+        )
+        
+        # Keep old EnergyData for legacy compatibility if needed
+        energy_data, legacy_created = EnergyData.objects.update_or_create(
             prosumer=prosumer,
             timestamp=timestamp,
             defaults={
@@ -155,11 +176,6 @@ class SimulationPersistenceService:
         if created:
             stats['created'] += 1
         else:
-            # Update existing record
-            energy_data.energy_generated = energy_generated
-            energy_data.energy_consumed = energy_consumed
-            energy_data.energy_surplus = energy_surplus
-            energy_data.save()
             stats['updated'] += 1
         
         # Update prosumer totals
@@ -216,15 +232,8 @@ class SimulationPersistenceService:
             listing.energy_amount = max(listing.energy_amount, surplus)
             listing.save(update_fields=['available_amount', 'energy_amount'])
         else:
-            # No active listing exists, create a new one
-            listing = EnergyListing.objects.create(
-                prosumer=prosumer,
-                energy_amount=surplus,
-                available_amount=surplus,
-                price_per_kwh=default_price,
-                is_active=True
-            )
-            stats['listings_created'] += 1
+            # We skip automatic active listing creation to enforce blockchain validation.
+            logger.debug(f"Skipping auto-listing creation for prosumer {prosumer.id} as listings must originate on-chain.")
 
 
 def persist_simulation_data(

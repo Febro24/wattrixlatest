@@ -99,20 +99,34 @@ def main():
     
     args = parser.parse_args()
     
-    # Validate number of houses
-    max_houses = 8
-    num_houses = min(args.houses, max_houses)
-    if args.houses > max_houses:
-        logger.warning(f"Requested {args.houses} houses, but only {max_houses} profiles available. Using {num_houses} houses.")
+    # Set up Django environment first to get prosumers
+    import django
+    import sys
+    os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'backend.config.settings.development')
     
-    logger.info("=" * 60)
-    logger.info("Wattrix Energy Trading Simulation")
-    logger.info("=" * 60)
+    # We need to ensure backend path is in sys.path
+    backend_path = Path(__file__).parent.parent / 'backend'
+    if str(backend_path) not in sys.path:
+        sys.path.insert(0, str(backend_path.parent))
     
-    # Create house profiles
-    logger.info(f"Creating {num_houses} house profiles...")
-    profiles = create_house_profiles()[:num_houses]
-    houses = [create_house_from_profile(profile) for profile in profiles]
+    django.setup()
+    
+    from backend.apps.energy_trading.models import Prosumer
+    from simulation.scenarios.house_profiles import create_houses_for_prosumers
+    
+    # Fetch active prosumers
+    prosumers_qs = Prosumer.objects.filter(is_active=True).order_by('id')
+    prosumer_list = list(prosumers_qs.values('id', 'house_address'))
+    
+    if not prosumer_list:
+        logger.error("No active prosumers found in the database. Please create users first.")
+        return
+        
+    logger.info(f"Found {len(prosumer_list)} active prosumers in the database.")
+    
+    # Generate SmartHouse instances based on DB prosumers
+    houses = create_houses_for_prosumers(prosumer_list)
+    num_houses = len(houses)
     
     logger.info("House profiles created:")
     for house in houses:
@@ -217,15 +231,9 @@ def main():
             # Format data for backend
             formatted_data = []
             for entry in simulation_data:
-                formatted_entry = {
-                    'house_id': entry['house_id'],
-                    'prosumer_id': entry['house_id'],
-                    'timestamp': entry['timestamp'],
-                    'energy_generated': entry['energy_generated'],
-                    'energy_consumed': entry['energy_consumed'],
-                    'energy_surplus': entry['energy_surplus'],
-                    'house_address': entry.get('house_address', f"House {entry['house_id']}"),
-                }
+                # pass all fields from engine output to persistence layer
+                formatted_entry = entry.copy()
+                formatted_entry['prosumer_id'] = entry['house_id']
                 formatted_data.append(formatted_entry)
             
             # Persist data

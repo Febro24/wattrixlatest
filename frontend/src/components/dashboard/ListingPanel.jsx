@@ -12,37 +12,46 @@ function ListingItem({ listing, currentBuyerId }) {
 
   return (
     <>
-      <div className="border-b border-gray-200 py-3 last:border-b-0">
+      <div className="bg-black/5 dark:bg-white/5 rounded-2xl p-4 border border-black/5 dark:border-white/5 hover:bg-black/10 dark:hover:bg-white/10 transition-all group mb-3">
         <div className="flex justify-between items-start">
           <div className="flex-1">
-            <div className="flex items-center space-x-2">
-              <span className="text-sm font-medium text-gray-900">
+            <div className="flex items-center space-x-3 mb-2">
+              <div className="w-8 h-8 rounded-lg bg-indigo-500/20 flex items-center justify-center border border-indigo-500/30 text-indigo-400 font-bold text-xs ring-2 ring-indigo-500/10">
+                H{listing.prosumer_id}
+              </div>
+              <h4 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-tight">
                 House {listing.prosumer_id}
-              </span>
+              </h4>
               {listing.is_active && (
-                <span className="px-2 py-1 text-xs bg-green-100 text-green-800 rounded">
-                  Active
+                <span className="px-2 py-0.5 text-[10px] bg-emerald-500/10 text-emerald-400 font-bold rounded-full border border-emerald-500/20 uppercase tracking-widest">
+                  Live
                 </span>
               )}
             </div>
-            <p className="text-sm text-gray-600 mt-1">{listing.house_address}</p>
-            <div className="mt-2 flex space-x-4 text-sm">
-              <span className="text-gray-600">
-                Available: <span className="font-semibold">{availableKwh} kWh</span>
-              </span>
-              <span className="text-gray-600">
-                Total: <span className="font-semibold">{totalKwh} kWh</span>
-              </span>
+            <p className="text-xs text-slate-500 font-medium mb-3 truncate w-full">{listing.house_address}</p>
+            <div className="flex items-center space-x-4">
+              <div className="flex flex-col">
+                <span className="text-[10px] text-slate-500 uppercase tracking-widest font-bold">Available</span>
+                <span className="text-sm font-bold text-emerald-400">{availableKwh} <span className="text-[10px] font-medium opacity-60">kWh</span></span>
+              </div>
+              <div className="w-px h-6 bg-black/10 dark:bg-white/10"></div>
+              <div className="flex flex-col">
+                <span className="text-[10px] text-slate-500 uppercase tracking-widest font-bold">Total</span>
+                <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">{totalKwh} <span className="text-[10px] font-medium opacity-60">kWh</span></span>
+              </div>
             </div>
           </div>
-          <div className="text-right">
-            <p className="text-sm font-semibold text-gray-900">{priceInEth} ETH/kWh</p>
-            <button 
+          <div className="text-right flex flex-col items-end">
+            <div className="bg-primary-500/10 px-3 py-1.5 rounded-xl border border-primary-500/20 mb-3">
+              <p className="text-xs font-black text-primary-400">{priceInEth} ETH</p>
+              <p className="text-[8px] text-primary-500/70 font-bold uppercase tracking-tighter">Per kWh</p>
+            </div>
+            <button
               onClick={() => setShowBuyModal(true)}
               disabled={!currentBuyerId || listing.prosumer_id === currentBuyerId}
-              className="mt-2 px-3 py-1 text-xs bg-primary-600 text-white rounded hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="px-6 py-2 text-xs font-black bg-primary-500 hover:bg-primary-600 text-white rounded-xl shadow-lg shadow-primary-500/30 hover:shadow-primary-500/50 transition-all transform active:scale-95 disabled:opacity-30 disabled:grayscale disabled:cursor-not-allowed uppercase tracking-widest"
             >
-              Buy
+              Buy Now
             </button>
           </div>
         </div>
@@ -65,7 +74,6 @@ function ListingPanel({ listings, loading }) {
   const [showCreateModal, setShowCreateModal] = useState(false)
   const queryClient = useQueryClient()
 
-  // Get current user's prosumer ID for Buy button
   const { data: currentProsumer } = useQuery(
     'currentProsumer',
     () => prosumerAPI.getCurrent(),
@@ -75,21 +83,12 @@ function ListingPanel({ listings, loading }) {
     }
   )
 
-  const { mutate: cancelListing } = useMutation(
-    (id) => listingsAPI.cancel(id),
-    {
-      onSuccess: () => {
-        queryClient.invalidateQueries('listings')
-      },
-    }
-  )
-
   if (loading) {
     return (
-      <div className="bg-white rounded-lg shadow p-6">
-        <div className="animate-pulse space-y-4">
-          <div className="h-6 bg-gray-200 rounded w-1/2"></div>
-          <div className="h-24 bg-gray-200 rounded"></div>
+      <div className="glass-card p-6 border-none">
+        <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-6">Active Listings</h2>
+        <div className="space-y-4 animate-pulse">
+          {[1, 2].map(i => <div key={i} className="h-24 glass rounded-2xl" />)}
         </div>
       </div>
     )
@@ -97,29 +96,33 @@ function ListingPanel({ listings, loading }) {
 
   return (
     <>
-      <div className="bg-white rounded-lg shadow p-6">
-        <div className="flex justify-between items-center mb-4">
-          <h2 className="text-xl font-bold text-gray-900">Active Listings</h2>
+      <div className="glass-card p-6 border-none">
+        <div className="flex justify-between items-center mb-8">
+          <h2 className="text-xl font-bold text-slate-900 dark:text-white flex items-center">
+            <span className="w-2 h-2 rounded-full bg-indigo-500 mr-3 shadow-[0_0_8px_rgba(99,102,241,0.8)]"></span>
+            Marketplace
+          </h2>
           <button
             onClick={() => setShowCreateModal(true)}
-            className="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded hover:bg-primary-700"
+            className="px-4 py-2 text-xs font-black text-slate-900 dark:text-white glass hover:bg-black/5 dark:hover:bg-white/10 rounded-xl transition-all border border-black/10 dark:border-white/10 shadow-sm uppercase tracking-widest"
           >
-            + Create Listing
+            + Create
           </button>
         </div>
 
-        <div className="max-h-96 overflow-y-auto">
+        <div className="max-h-[500px] overflow-y-auto pr-2 custom-scrollbar">
           {listings.length > 0 ? (
             listings.map((listing) => (
-              <ListingItem 
-                key={listing.id} 
+              <ListingItem
+                key={listing.id}
                 listing={listing}
                 currentBuyerId={currentProsumer?.id}
               />
             ))
           ) : (
-            <div className="text-center py-8 text-gray-500">
-              No active listings
+            <div className="text-center py-12 glass rounded-2xl border border-dashed border-white/10">
+              <p className="text-sm font-bold text-slate-500 uppercase tracking-widest">No active listings</p>
+              <p className="text-xs text-slate-600 mt-2">Check back later or create your own</p>
             </div>
           )}
         </div>
@@ -131,6 +134,7 @@ function ListingPanel({ listings, loading }) {
     </>
   )
 }
+
 
 export default ListingPanel
 

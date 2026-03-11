@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { authAPI } from '../services/api'
+import ThemeToggle from '../components/layout/ThemeToggle'
 
 function Signup() {
   const [username, setUsername] = useState('')
@@ -35,26 +36,39 @@ function Signup() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50">
-      <div className="max-w-md w-full space-y-8 p-8 bg-white rounded-lg shadow-lg">
-        <div>
-          <h2 className="text-center text-3xl font-bold text-gray-900">
-            Wattrix
-          </h2>
-          <p className="mt-2 text-center text-sm text-gray-600">
-            Create your account
+    <div className="min-h-screen flex flex-col items-center justify-center bg-transparent text-slate-900 dark:text-slate-200 selection:bg-primary-500/30 relative overflow-hidden py-10 transition-colors duration-300">
+      <div className="absolute top-8 right-8 z-50">
+        <ThemeToggle />
+      </div>
+
+      {/* Background Glows */}
+      <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-primary-500/20 dark:bg-primary-500/10 blur-[120px] rounded-full"></div>
+      <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-indigo-500/20 dark:bg-indigo-500/10 blur-[120px] rounded-full"></div>
+
+      <div className="max-w-lg w-full p-10 glass-card border-none relative z-10 scale-in-center">
+        <div className="text-center mb-10">
+          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-primary-500 to-primary-700 shadow-lg shadow-primary-500/20 mb-6 text-2xl">
+            🌐
+          </div>
+          <h1 className="text-3xl font-black text-slate-900 dark:text-white tracking-tighter mb-2">
+            JOIN THE <span className="text-primary-500">NETWORK</span>
+          </h1>
+          <p className="text-slate-500 dark:text-slate-500 text-xs font-bold uppercase tracking-widest">
+            Protocol Node Initialization
           </p>
         </div>
-        <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
+
+        <form className="space-y-6" onSubmit={handleSubmit}>
           {error && (
-            <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded">
-              {error}
+            <div className="bg-rose-500/10 border border-rose-500/20 text-rose-400 px-4 py-3 rounded-xl text-xs font-bold uppercase tracking-tight">
+              INITIALIZATION_ERROR: {error}
             </div>
           )}
-          <div className="space-y-4">
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div>
-              <label htmlFor="username" className="block text-sm font-medium text-gray-700">
-                Username
+              <label htmlFor="username" className="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2 px-1">
+                Node Name
               </label>
               <input
                 id="username"
@@ -62,12 +76,13 @@ function Signup() {
                 required
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary-500 focus:border-primary-500"
+                placeholder="alpha_node"
+                className="w-full bg-black/5 dark:bg-white/5 border border-black/10 dark:border-white/10 rounded-xl px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500 focus:bg-black/10 dark:focus:bg-white/[0.08] transition-all placeholder:text-slate-400 dark:placeholder:text-slate-700 text-sm font-medium"
               />
             </div>
             <div>
-              <label htmlFor="email" className="block text-sm font-medium text-gray-700">
-                Email
+              <label htmlFor="email" className="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2 px-1">
+                Communications
               </label>
               <input
                 id="email"
@@ -75,12 +90,13 @@ function Signup() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary-500 focus:border-primary-500"
+                placeholder="admin@wattrix.io"
+                className="w-full bg-black/5 dark:bg-white/5 border border-black/10 dark:border-white/10 rounded-xl px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500 focus:bg-black/10 dark:focus:bg-white/[0.08] transition-all placeholder:text-slate-400 dark:placeholder:text-slate-700 text-sm font-medium"
               />
             </div>
             <div>
-              <label htmlFor="password" className="block text-sm font-medium text-gray-700">
-                Password
+              <label htmlFor="password" className="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2 px-1">
+                Security Key
               </label>
               <input
                 id="password"
@@ -89,12 +105,13 @@ function Signup() {
                 minLength={6}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary-500 focus:border-primary-500"
+                placeholder="••••••••"
+                className="w-full bg-black/5 dark:bg-white/5 border border-black/10 dark:border-white/10 rounded-xl px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500 focus:bg-black/10 dark:focus:bg-white/[0.08] transition-all placeholder:text-slate-400 dark:placeholder:text-slate-700 text-sm font-medium"
               />
             </div>
             <div>
-              <label htmlFor="confirmPassword" className="block text-sm font-medium text-gray-700">
-                Confirm Password
+              <label htmlFor="confirmPassword" className="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2 px-1">
+                Verify Key
               </label>
               <input
                 id="confirmPassword"
@@ -103,12 +120,13 @@ function Signup() {
                 minLength={6}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary-500 focus:border-primary-500"
+                placeholder="••••••••"
+                className="w-full bg-black/5 dark:bg-white/5 border border-black/10 dark:border-white/10 rounded-xl px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500 focus:bg-black/10 dark:focus:bg-white/[0.08] transition-all placeholder:text-slate-400 dark:placeholder:text-slate-700 text-sm font-medium"
               />
             </div>
-            <div>
-              <label htmlFor="houseAddress" className="block text-sm font-medium text-gray-700">
-                House Address
+            <div className="md:col-span-2">
+              <label htmlFor="houseAddress" className="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2 px-1">
+                Physical Grid Location
               </label>
               <input
                 id="houseAddress"
@@ -116,27 +134,33 @@ function Signup() {
                 required
                 value={houseAddress}
                 onChange={(e) => setHouseAddress(e.target.value)}
-                placeholder="123 Main St, City, Country"
-                className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary-500 focus:border-primary-500"
+                placeholder="Sector 7G, Industrial District"
+                className="w-full bg-black/5 dark:bg-white/5 border border-black/10 dark:border-white/10 rounded-xl px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500 focus:bg-black/10 dark:focus:bg-white/[0.08] transition-all placeholder:text-slate-400 dark:placeholder:text-slate-700 text-sm font-medium"
               />
             </div>
           </div>
+
           <button
             type="submit"
             disabled={loading}
-            className="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 disabled:opacity-50"
+            className="w-full btn-primary py-4 text-xs font-black uppercase tracking-[0.2em] shadow-primary-500/10 mt-4"
           >
-            {loading ? 'Creating account...' : 'Sign up'}
+            {loading ? 'Initializing Node...' : 'Authorize Deployment'}
           </button>
-          <div className="text-center">
+
+          <div className="text-center mt-8">
             <Link
               to="/login"
-              className="text-sm text-primary-600 hover:text-primary-500"
+              className="text-[10px] font-black text-slate-500 hover:text-primary-400 uppercase tracking-widest transition-colors border-b border-transparent hover:border-primary-400 pb-1"
             >
-              Already have an account? Sign in
+              Already Registered? Access Terminal
             </Link>
           </div>
         </form>
+      </div>
+
+      <div className="mt-12 text-[10px] font-black text-slate-600 uppercase tracking-[0.3em] opacity-40">
+        Secured by Wattrix Cryptographic Layer
       </div>
     </div>
   )

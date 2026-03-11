@@ -261,9 +261,83 @@ def link_wallet(request):
         )
 
     prosumer.wallet_address = addr_lower
-    prosumer.save(update_fields=['wallet_address', 'updated_at'])
+    
+    # Register the prosumer on the blockchain immediately
+    try:
+        from backend.apps.blockchain.services.web3_service import get_web3_service
+        web3_service = get_web3_service()
+        
+        # Check if already registered on-chain
+        blockchain_id = web3_service.get_prosumer_id(addr_lower)
+        if not blockchain_id:
+            # First, ensure the backend itself is registered (owner)
+            web3_service.ensure_backend_registered()
+            
+            # Register user via backend (registerProsumerFor)
+            reg_result = web3_service.register_prosumer_for(addr_lower, prosumer.house_address)
+            if reg_result.get("success"):
+                event_data = reg_result.get("event_data") or {}
+                prosumer.blockchain_prosumer_id = event_data.get("prosumerId")
+                print(f"Registered prosumer {prosumer.id} on-chain with blockchain_id {prosumer.blockchain_prosumer_id}")
+            else:
+                print(f"Warning: Failed to register prosumer on-chain: {reg_result.get('error')}")
+        else:
+            prosumer.blockchain_prosumer_id = blockchain_id
+    except Exception as e:
+        print(f"Error during on-chain registration: {e}")
+
+    prosumer.save(update_fields=['wallet_address', 'blockchain_prosumer_id', 'updated_at'])
 
     return Response({
         'message': 'Wallet linked successfully.',
         'wallet_address': prosumer.wallet_address,
     }, status=status.HTTP_200_OK)
+
+
+@api_view(['DELETE', 'POST'])
+@permission_classes([IsAuthenticated])
+def delete_account(request):
+    """
+    Deletes or deactivates the user account.
+    
+    If the user has transactions, we deactivate the account instead of full deletion
+    to preserve transaction history for legal/audit purposes.
+    """
+    user = request.user
+    prosumer = getattr(user, 'prosumer', None)
+    
+    try:
+        with transaction.atomic():
+            # 1. Cancel any active listings
+            if prosumer:
+                from backend.apps.energy_trading.models import EnergyListing
+                EnergyListing.objects.filter(prosumer=prosumer, is_active=True).update(is_active=False)
+            
+            # 2. Try to actually delete the user
+            # This will fail if there are protected references (like Transactions)
+            try:
+                user.delete()
+                return Response({
+                    'message': 'Account deleted successfully'
+                }, status=status.HTTP_200_OK)
+            except Exception:
+                # If deletion fails (likely due to ProtectedError), fallback to deactivation
+                user.is_active = False
+                user.save()
+                
+                if prosumer:
+                    prosumer.is_active = False
+                    prosumer.save()
+                
+                # Delete token so they are logged out
+                Token.objects.filter(user=user).delete()
+                
+                return Response({
+                    'message': 'Account deactivated successfully (data preserved due to existing transactions)'
+                }, status=status.HTTP_200_OK)
+                
+    except Exception as e:
+        return Response({
+            'error': f'Failed to delete account: {str(e)}'
+        }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+

@@ -14,99 +14,56 @@ function HouseCard({ house, isSelected, onSelect, liveMetrics, onEdit }) {
 
   return (
     <div
-      className={`bg-white rounded-lg shadow p-4 transition-all ${isSelected ? 'ring-2 ring-primary-500 border-primary-500' : 'hover:shadow-md'
+      onClick={() => onSelect(house.id)}
+      className={`glass-card p-5 transition-all cursor-pointer relative overflow-hidden group ${isSelected
+        ? 'ring-2 ring-primary-500 bg-primary-500/10 dark:bg-primary-500/5 shadow-lg shadow-primary-500/20'
+        : 'hover:bg-black/5 dark:hover:bg-white/10'
         }`}
     >
-      <div className="flex items-center justify-between cursor-pointer" onClick={() => onSelect(house.id)}>
+      {isSelected && (
+        <div className="absolute top-0 right-0 w-24 h-24 bg-primary-500/10 blur-2xl -mr-12 -mt-12 rounded-full" />
+      )}
+
+      <div className="flex items-center justify-between mb-4 relative z-10">
         <div className="flex-1">
-          <h3 className="text-lg font-semibold text-gray-900">{house.username || `House ${house.id}`}</h3>
-          <p className="text-sm text-gray-500 truncate">{house.house_address}</p>
+          <h3 className="text-lg font-bold text-slate-900 dark:text-white group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors uppercase tracking-tight">
+            {house.username || `House ${house.id}`}
+          </h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400 font-medium truncate max-w-[180px]">{house.house_address}</p>
         </div>
         <div
-          className={`w-3 h-3 rounded-full ${house.is_active ? 'bg-green-500' : 'bg-gray-400'}`}
+          className={`w-2.5 h-2.5 rounded-full ring-4 ${house.is_active
+            ? 'bg-emerald-500 ring-emerald-500/20 animate-pulse'
+            : 'bg-slate-600 ring-slate-600/20'
+            }`}
           title={house.is_active ? 'Active' : 'Inactive'}
         />
       </div>
 
       {/* Live simulation metrics (current timestep) */}
-      {live && (
-        <div className="mt-4 grid grid-cols-2 gap-2 text-sm">
-          <div>
-            <p className="text-gray-600">Generated</p>
-            <p className="font-semibold text-green-600">
-              {parseFloat(live.energy_generated ?? 0).toFixed(2)} kWh
+      <div className="grid grid-cols-2 gap-3 relative z-10">
+        {[
+          { label: 'Generated', value: live ? live.energy_generated : (stats?.total_energy_generated || 0), color: 'text-emerald-400', suffix: 'kWh' },
+          { label: 'Consumed', value: live ? live.energy_consumed : (stats?.total_energy_consumed || 0), color: 'text-amber-400', suffix: 'kWh' },
+          { label: 'Battery', value: live ? live.battery_level : 0, color: 'text-sky-400', suffix: 'kWh' },
+          { label: 'Surplus', value: live ? live.energy_surplus : 0, color: 'text-indigo-400', suffix: 'kWh' }
+        ].map((item, i) => (
+          <div key={i} className="bg-black/5 dark:bg-white/5 rounded-xl p-2.5 border border-black/5 dark:border-white/5">
+            <p className="text-[10px] font-bold text-slate-600 dark:text-slate-500 uppercase tracking-widest">{item.label}</p>
+            <p className={`text-sm font-bold ${item.color}`}>
+              {parseFloat(item.value ?? 0).toFixed(2)} <span className="text-[10px] opacity-60 font-medium">{item.suffix}</span>
             </p>
           </div>
-          <div>
-            <p className="text-gray-600">Consumed</p>
-            <p className="font-semibold text-orange-600">
-              {parseFloat(live.energy_consumed ?? 0).toFixed(2)} kWh
-            </p>
-          </div>
-          <div>
-            <p className="text-gray-600">Surplus</p>
-            <p className="font-semibold text-gray-800">
-              {parseFloat(live.energy_surplus ?? 0).toFixed(2)} kWh
-            </p>
-          </div>
-          <div>
-            <p className="text-gray-600">Battery</p>
-            <p className="font-semibold text-blue-600">
-              {parseFloat(live.battery_level ?? 0).toFixed(2)} kWh
-            </p>
-          </div>
-          <div>
-            <p className="text-gray-600">Exported</p>
-            <p className="font-semibold text-emerald-600">
-              {parseFloat(live.exported_to_grid ?? 0).toFixed(2)} kWh
-            </p>
-          </div>
-          <div>
-            <p className="text-gray-600">Imported</p>
-            <p className="font-semibold text-purple-600">
-              {parseFloat(live.imported_from_grid ?? 0).toFixed(2)} kWh
-            </p>
-          </div>
-        </div>
-      )}
-
-      {/* Fallback to DB stats when live state not yet loaded */}
-      {!live && stats && (
-        <div className="mt-4 grid grid-cols-2 gap-2 text-sm">
-          <div>
-            <p className="text-gray-600">Generated</p>
-            <p className="font-semibold text-green-600">
-              {parseFloat(stats.total_energy_generated || 0).toFixed(1)} kWh
-            </p>
-          </div>
-          <div>
-            <p className="text-gray-600">Consumed</p>
-            <p className="font-semibold text-orange-600">
-              {parseFloat(stats.total_energy_consumed || 0).toFixed(1)} kWh
-            </p>
-          </div>
-          <div>
-            <p className="text-gray-600">Sold</p>
-            <p className="font-semibold text-blue-600">
-              {parseFloat(stats.total_energy_sold || 0).toFixed(1)} kWh
-            </p>
-          </div>
-          <div>
-            <p className="text-gray-600">Bought</p>
-            <p className="font-semibold text-purple-600">
-              {parseFloat(stats.total_energy_bought || 0).toFixed(1)} kWh
-            </p>
-          </div>
-        </div>
-      )}
+        ))}
+      </div>
 
       {onEdit && (
         <button
           type="button"
           onClick={(e) => { e.stopPropagation(); onEdit(house) }}
-          className="mt-3 w-full px-3 py-1.5 text-sm font-medium text-primary-600 border border-primary-500 rounded-md hover:bg-primary-50"
+          className="mt-4 w-full py-2.5 text-xs font-bold text-slate-900 dark:text-white glass hover:bg-black/5 dark:hover:bg-white/10 rounded-xl transition-all border border-black/10 dark:border-white/10 shadow-sm"
         >
-          Edit simulation
+          Adjust Parameters
         </button>
       )}
     </div>
@@ -121,11 +78,14 @@ function HouseList({ prosumers, selectedHouseId, onSelectHouse, loading, liveHou
 
   if (loading) {
     return (
-      <div className="bg-white rounded-lg shadow p-6">
-        <h2 className="text-xl font-bold text-gray-900 mb-4">Houses</h2>
+      <div className="glass-card p-6 border-none">
+        <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-6 flex items-center">
+          <span className="w-2 h-2 rounded-full bg-primary-500 mr-3"></span>
+          Smart Houses
+        </h2>
         <div className="space-y-4">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="h-24 bg-gray-200 rounded animate-pulse" />
+          {[1, 2].map((i) => (
+            <div key={i} className="h-32 glass rounded-2xl animate-pulse" />
           ))}
         </div>
       </div>
@@ -133,8 +93,11 @@ function HouseList({ prosumers, selectedHouseId, onSelectHouse, loading, liveHou
   }
 
   return (
-    <div className="bg-white rounded-lg shadow p-6">
-      <h2 className="text-xl font-bold text-gray-900 mb-4">Smart Houses</h2>
+    <div className="glass-card p-6 border-none">
+      <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-6 flex items-center">
+        <span className="w-2 h-2 rounded-full bg-primary-500 mr-3"></span>
+        Smart Houses
+      </h2>
       <div className="space-y-4">
         {prosumers.map((house) => (
           <HouseCard
@@ -157,6 +120,7 @@ function HouseList({ prosumers, selectedHouseId, onSelectHouse, loading, liveHou
     </div>
   )
 }
+
 
 export default HouseList
 

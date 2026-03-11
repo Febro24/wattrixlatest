@@ -295,6 +295,69 @@ class EnergyDataViewSet(viewsets.ModelViewSet):
         })
 
 
+class EnergySimulationDataViewSet(viewsets.ReadOnlyModelViewSet):
+    """
+    ViewSet for enriched energy simulation data.
+    """
+    from .models import EnergySimulationData
+    from .serializers import EnergySimulationDataSerializer
+    serializer_class = EnergySimulationDataSerializer
+    permission_classes = [IsAuthenticated]
+    pagination_class = None
+    
+    def get_queryset(self):
+        from .models import EnergySimulationData
+        queryset = EnergySimulationData.objects.select_related('prosumer__user').all()
+
+        # User-specific data isolation: only show current user's prosumer data
+        try:
+            prosumer = Prosumer.objects.get(user=self.request.user, is_active=True)
+            queryset = queryset.filter(prosumer=prosumer)
+        except Prosumer.DoesNotExist:
+            return queryset.none()
+
+        # Filter by prosumer_id if provided (must match own prosumer)
+        prosumer_id = self.request.query_params.get('prosumer_id', None)
+        if prosumer_id and str(prosumer_id) != str(prosumer.id):
+            return queryset.none()
+        if prosumer_id:
+            queryset = queryset.filter(prosumer_id=prosumer_id)
+
+        # Filter by date range
+        start_date = self.request.query_params.get('start_date', None)
+        end_date = self.request.query_params.get('end_date', None)
+        if start_date:
+            queryset = queryset.filter(timestamp__gte=start_date)
+        if end_date:
+            queryset = queryset.filter(timestamp__lte=end_date)
+
+        return queryset
+    
+    @action(detail=False, methods=['get'])
+    def summary(self, request):
+        """Get summary statistics for energy simulation data."""
+        queryset = self.get_queryset()
+        
+        # Aggregate statistics
+        summary = queryset.aggregate(
+            total_generated=Sum('energy_generated'),
+            total_consumed=Sum('energy_consumed'),
+            total_surplus=Sum('energy_surplus'),
+            total_exported=Sum('exported_to_grid'),
+            total_imported=Sum('imported_from_grid'),
+            count=Count('id')
+        )
+        
+        return Response({
+            'total_generated': float(summary['total_generated'] or 0),
+            'total_consumed': float(summary['total_consumed'] or 0),
+            'total_surplus': float(summary['total_surplus'] or 0),
+            'total_exported': float(summary['total_exported'] or 0),
+            'total_imported': float(summary['total_imported'] or 0),
+            'total_records': summary['count'] or 0,
+        })
+
+
 class EnergyListingViewSet(viewsets.ModelViewSet):
     """
     ViewSet for energy listings.

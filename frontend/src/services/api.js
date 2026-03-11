@@ -131,7 +131,16 @@ export const authAPI = {
   isAuthenticated: () => {
     return !!(localStorage.getItem('auth_token') || localStorage.getItem('jwt_token'))
   },
+
+  deleteAccount: async () => {
+    const response = await api.delete(API_ENDPOINTS.AUTH_DELETE_ACCOUNT)
+    if (response.status === 200) {
+      authAPI.logout()
+    }
+    return response.data
+  },
 }
+
 
 /**
  * Prosumer API
@@ -166,7 +175,7 @@ export const prosumerAPI = {
 }
 
 /**
- * Energy Data API
+ * Energy Data API (Legacy / Generic)
  */
 export const energyDataAPI = {
   getAll: async (params = {}) => {
@@ -181,6 +190,21 @@ export const energyDataAPI = {
 
   getSummary: async (params = {}) => {
     const response = await api.get(API_ENDPOINTS.ENERGY_DATA_SUMMARY, { params })
+    return response.data
+  },
+}
+
+/**
+ * Energy Simulation Data API (New / Enriched)
+ */
+export const simulationDataAPI = {
+  getAll: async (params = {}) => {
+    const response = await api.get(API_ENDPOINTS.SIMULATION_DATA, { params })
+    return response.data
+  },
+
+  getSummary: async (params = {}) => {
+    const response = await api.get(API_ENDPOINTS.SIMULATION_DATA_SUMMARY, { params })
     return response.data
   },
 }

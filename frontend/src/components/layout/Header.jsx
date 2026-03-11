@@ -1,8 +1,12 @@
+import { useState } from 'react'
 import { authAPI } from '../../services/api'
 import { useNavigate } from 'react-router-dom'
+import DeleteAccountModal from './DeleteAccountModal'
+import ThemeToggle from './ThemeToggle'
 
 function Header() {
   const navigate = useNavigate()
+  const [showDeleteModal, setShowDeleteModal] = useState(false)
 
   const handleLogout = () => {
     authAPI.logout()
@@ -10,38 +14,61 @@ function Header() {
   }
 
   return (
-    <header className="bg-white shadow">
+    <header className="sticky top-0 z-50 glass border-b border-black/5 dark:border-white/5 shadow-xl transition-colors duration-300">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center py-4">
-          <div className="flex items-center space-x-4">
-            <h1 className="text-2xl font-bold text-primary-600">Wattrix</h1>
-            <span className="text-sm text-gray-500">Energy Trading Platform</span>
-            <nav className="ml-4 flex space-x-4">
+          <div className="flex items-center space-x-6">
+            <div className="flex items-center space-x-2 group cursor-pointer" onClick={() => navigate('/')}>
+              <div className="w-8 h-8 rounded-lg bg-primary-500 flex items-center justify-center shadow-lg shadow-primary-500/30 group-hover:scale-110 transition-transform">
+                <span className="text-white font-bold">W</span>
+              </div>
+              <h1 className="text-2xl font-bold bg-gradient-to-r from-slate-900 via-slate-700 to-slate-900 dark:from-white dark:via-gray-400 dark:to-white bg-clip-text text-transparent group-hover:from-primary-400 group-hover:to-primary-600 transition-all">
+                Wattrix
+              </h1>
+            </div>
+            <nav className="hidden md:flex items-center space-x-1">
               <button
                 onClick={() => navigate('/')}
-                className="text-sm font-medium text-gray-700 hover:text-gray-900 hover:underline"
+                className="px-4 py-2 text-sm font-medium text-slate-600 dark:text-gray-300 hover:text-primary-500 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5 rounded-lg transition-all"
               >
                 Dashboard
               </button>
               <button
                 onClick={() => navigate('/wallet')}
-                className="text-sm font-medium text-gray-700 hover:text-gray-900 hover:underline"
+                className="px-4 py-2 text-sm font-medium text-slate-600 dark:text-gray-300 hover:text-primary-500 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5 rounded-lg transition-all"
               >
                 Wallet
               </button>
             </nav>
           </div>
-          <button
-            onClick={handleLogout}
-            className="px-4 py-2 text-sm font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded-md"
-          >
-            Logout
-          </button>
+          <div className="flex items-center space-x-3">
+            <ThemeToggle />
+            <div className="h-6 w-px bg-black/10 dark:bg-white/10 mx-1"></div>
+            <button
+              onClick={() => setShowDeleteModal(true)}
+              className="px-4 py-2 text-sm font-medium text-red-500 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-all"
+              title="Delete Account"
+            >
+              Delete Account
+            </button>
+            <button
+              onClick={handleLogout}
+              className="px-4 py-2 text-sm font-medium text-slate-600 dark:text-gray-300 hover:text-red-500 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5 rounded-lg border border-black/5 dark:border-white/10 transition-all"
+            >
+              Logout
+            </button>
+          </div>
         </div>
       </div>
+
+      <DeleteAccountModal
+        isOpen={showDeleteModal}
+        onClose={() => setShowDeleteModal(false)}
+      />
     </header>
   )
 }
 
 export default Header
+
 

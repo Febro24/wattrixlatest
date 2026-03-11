@@ -245,63 +245,59 @@ function StatsCards({ prosumers }) {
       {cards.map((card) => (
         <div
           key={card.id}
-          className="relative bg-white rounded-lg shadow p-6 hover:shadow-xl transition-all duration-300 cursor-pointer group"
+          className={`relative glass-card p-6 cursor-pointer group hover:scale-[1.02] active:scale-[0.98] transition-all duration-300 ${hoveredCard === card.id ? 'z-50' : 'z-0'}`}
           onMouseEnter={() => setHoveredCard(card.id)}
           onMouseLeave={() => setHoveredCard(null)}
         >
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm font-medium text-gray-600">{card.title}</p>
-              <p className="mt-2 text-2xl font-semibold text-gray-900">
-                {card.value}
-              </p>
-              <p className={`mt-1 text-sm font-medium ${card.change.color}`}>
+              <p className="text-sm font-medium text-slate-500 dark:text-slate-400 group-hover:text-primary-500 dark:group-hover:text-primary-400 transition-colors uppercase tracking-wider">{card.title}</p>
+              <div className="mt-2 flex items-baseline space-x-2">
+                <span className="text-3xl font-bold text-slate-900 dark:text-white tracking-tight">
+                  {card.value.split(' ')[0]}
+                </span>
+                <span className="text-sm text-slate-500 font-medium">{card.value.split(' ')[1]}</span>
+              </div>
+              <div className={`mt-2 inline-flex items-center px-2 py-1 rounded-full text-xs font-bold ${card.change.color.replace('text-', 'bg-opacity-10 bg-')} ${card.change.color}`}>
                 {card.change.text}
-                <span className="text-gray-400 text-xs ml-1">vs prev 30d</span>
-              </p>
+                <span className="text-[10px] opacity-70 ml-1 font-normal">vs prev 30d</span>
+              </div>
             </div>
             <div
-              className={`${card.color} w-12 h-12 rounded-full flex items-center justify-center text-2xl group-hover:scale-110 transition-transform duration-300`}
+              className={`w-14 h-14 rounded-2xl flex items-center justify-center text-3xl shadow-lg transition-all duration-500 group-hover:rotate-12 ${card.color} bg-opacity-20 dark:bg-opacity-20 shadow-primary-500/10 text-primary-600 dark:text-primary-400 border border-black/5 dark:border-white/10`}
             >
-              {card.icon}
+              <span className="drop-shadow-glow">{card.icon}</span>
             </div>
           </div>
 
           {/* Hover Tooltip */}
           {hoveredCard === card.id && card.tooltip && (
             <div
-              className="absolute z-50 left-1/2 -translate-x-1/2 top-full mt-2 w-72 bg-gray-900 text-white rounded-xl shadow-2xl p-4 pointer-events-none"
-              style={{ animation: 'tooltipFadeIn 0.2s ease-out' }}
+              className="absolute z-[1000] left-1/2 -translate-x-1/2 top-full mt-4 w-72 bg-white dark:bg-slate-900 rounded-2xl shadow-xl dark:shadow-[0_20px_50px_rgba(0,0,0,0.5)] p-5 border border-slate-200 dark:border-white/20 ring-1 ring-black/5 dark:ring-white/10 pointer-events-none transition-colors duration-300"
+              style={{ animation: 'tooltipFadeIn 0.3s cubic-bezier(0.16, 1, 0.3, 1)' }}
             >
               {/* Arrow */}
-              <div className="absolute -top-2 left-1/2 -translate-x-1/2 w-4 h-4 bg-gray-900 rotate-45 rounded-sm" />
-              <h4 className="text-sm font-bold text-emerald-400 mb-3 border-b border-gray-700 pb-2">
+              <div className="absolute -top-1.5 left-1/2 -translate-x-1/2 w-3 h-3 bg-white dark:bg-slate-900 rotate-45 border-t border-l border-slate-200 dark:border-white/20" />
+              <h4 className="text-sm font-bold text-slate-900 dark:text-white mb-4 flex items-center">
+                <span className="w-1.5 h-1.5 rounded-full bg-primary-500 mr-2 shadow-[0_0_8px_rgba(16,185,129,0.8)]"></span>
                 {card.tooltipTitle}
               </h4>
-              <div className="space-y-2">
+              <div className="space-y-3">
                 {card.tooltip.sections.map((section, idx) => (
                   <div
                     key={idx}
                     className={`flex justify-between items-center text-xs ${section.highlight
-                      ? 'bg-gray-800 rounded-lg px-2 py-1.5 font-semibold'
-                      : ''
-                      } ${section.isNote ? 'opacity-70 italic' : ''}`}
+                      ? 'bg-white/5 rounded-xl px-3 py-2 border border-white/5'
+                      : 'px-1'
+                      } ${section.isNote ? 'opacity-40 italic mt-2' : ''}`}
                   >
-                    <span className="text-gray-400">{section.label}</span>
+                    <span className="text-slate-500 dark:text-slate-400 font-medium">{section.label}</span>
                     <span
-                      className={`font-medium ${section.highlight
-                        ? stats[
-                          card.id === 'generated'
-                            ? 'genChange'
-                            : card.id === 'consumed'
-                              ? 'conChange'
-                              : card.id === 'co2'
-                                ? 'co2Change'
-                                : 'earningsChange'
-                        ] >= 0
-                          ? 'text-green-400'
-                          : 'text-red-400'
-                        : 'text-white'
+                      className={`font-bold ${section.highlight
+                        ? card.change.text.startsWith('+')
+                          ? 'text-emerald-500'
+                          : 'text-rose-500'
+                        : 'text-slate-900 dark:text-white'
                         }`}
                     >
                       {section.value}
@@ -314,29 +310,31 @@ function StatsCards({ prosumers }) {
               {card.id === 'earnings' &&
                 stats.recentTransactions &&
                 stats.recentTransactions.length > 0 && (
-                  <div className="mt-3 pt-2 border-t border-gray-700">
-                    <p className="text-xs font-semibold text-gray-400 mb-1">
-                      Recent Trades:
+                  <div className="mt-4 pt-4 border-t border-white/10">
+                    <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">
+                      Recent Activity
                     </p>
-                    {stats.recentTransactions.slice(0, 3).map((tx, i) => (
-                      <div
-                        key={i}
-                        className="flex justify-between text-xs py-0.5"
-                      >
-                        <span
-                          className={
-                            tx.type === 'Sell'
-                              ? 'text-green-400'
-                              : 'text-blue-400'
-                          }
+                    <div className="space-y-2">
+                      {stats.recentTransactions.slice(0, 3).map((tx, i) => (
+                        <div
+                          key={i}
+                          className="flex justify-between items-center text-[11px] bg-white/5 px-2 py-1.5 rounded-lg border border-white/5"
                         >
-                          {tx.type} {tx.energy_kwh.toFixed(2)} kWh
-                        </span>
-                        <span className="text-gray-400">
-                          {tx.tokens.toFixed(1)} tokens
-                        </span>
-                      </div>
-                    ))}
+                          <span
+                            className={`font-semibold ${tx.type === 'Sell'
+                              ? 'text-emerald-600 dark:text-emerald-400'
+                              : 'text-sky-600 dark:text-sky-400'
+                              }`}
+                          >
+                            {tx.type}
+                          </span>
+                          <span className="text-slate-900 dark:text-white font-medium">{tx.energy_kwh.toFixed(1)} kWh</span>
+                          <span className="text-slate-500 dark:text-slate-400 font-bold">
+                            {tx.tokens.toFixed(0)} ●
+                          </span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 )}
             </div>
@@ -349,12 +347,15 @@ function StatsCards({ prosumers }) {
         @keyframes tooltipFadeIn {
           from {
             opacity: 0;
-            transform: translateX(-50%) translateY(4px);
+            transform: translateX(-50%) translateY(10px);
           }
           to {
             opacity: 1;
             transform: translateX(-50%) translateY(0);
           }
+        }
+        .drop-shadow-glow {
+            filter: drop-shadow(0 0 8px currentColor);
         }
       `}</style>
     </div>
@@ -362,3 +363,4 @@ function StatsCards({ prosumers }) {
 }
 
 export default StatsCards
+

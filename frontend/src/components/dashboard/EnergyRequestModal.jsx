@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import { useMutation, useQueryClient } from 'react-query'
 import { energyRequestAPI } from '../../services/api'
 
@@ -33,13 +34,13 @@ function EnergyRequestModal({ isOpen, onClose, buyerId, suggestedAmount, maxPric
         queryClient.invalidateQueries('wallet') // Refresh wallet balance after trade
         queryClient.invalidateQueries('wallet-transactions') // Refresh wallet transaction history
         queryClient.invalidateQueries(['prosumerStats', buyerId])
-        
+
         // Reset form and close
         setRequiredUnits('')
         setMaxPrice('1000000000000000')
         setError(null)
         onClose()
-        
+
         // Show success message
         alert('Energy trade completed successfully!')
       },
@@ -68,83 +69,82 @@ function EnergyRequestModal({ isOpen, onClose, buyerId, suggestedAmount, maxPric
 
   if (!isOpen) return null
 
-  return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-      <div className="bg-white rounded-lg shadow-xl max-w-md w-full mx-4">
-        <div className="p-6">
-          <h2 className="text-2xl font-bold text-gray-900 mb-4">
-            Request Energy
-          </h2>
+  return createPortal(
+    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-start justify-end z-[9999] p-6 transition-all">
+      <div className="glass-card max-w-sm w-full p-8 border-none slide-in-right overflow-hidden shadow-2xl">
+        <h2 className="text-xl font-black text-slate-900 dark:text-white mb-6 uppercase tracking-tight">
+          Request Energy
+        </h2>
 
-          <form onSubmit={handleSubmit}>
-            <div className="mb-4">
-              <label
-                htmlFor="requiredUnits"
-                className="block text-sm font-medium text-gray-700 mb-2"
-              >
-                Required Units (kWh)
-              </label>
-              <input
-                type="number"
-                id="requiredUnits"
-                step="0.1"
-                min="0.1"
-                value={requiredUnits}
-                onChange={(e) => setRequiredUnits(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500"
-                required
-              />
+        <form onSubmit={handleSubmit}>
+          <div className="mb-6">
+            <label
+              htmlFor="requiredUnits"
+              className="block text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-2 px-1"
+            >
+              Required Units (kWh)
+            </label>
+            <input
+              type="number"
+              id="requiredUnits"
+              step="0.1"
+              min="0.1"
+              value={requiredUnits}
+              onChange={(e) => setRequiredUnits(e.target.value)}
+              className="w-full bg-black/5 dark:bg-white/5 border border-black/10 dark:border-white/10 rounded-xl px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500 focus:bg-black/10 dark:focus:bg-white/[0.08] transition-all placeholder:text-slate-400 dark:placeholder:text-slate-700 text-sm font-medium"
+              required
+            />
+          </div>
+
+          <div className="mb-6">
+            <label
+              htmlFor="maxPrice"
+              className="block text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-2 px-1"
+            >
+              Max Price per kWh (ETH)
+            </label>
+            <input
+              type="number"
+              id="maxPrice"
+              step="0.000001"
+              min="0.000001"
+              value={maxPrice}
+              onChange={(e) => setMaxPrice(e.target.value)}
+              className="w-full bg-black/5 dark:bg-white/5 border border-black/10 dark:border-white/10 rounded-xl px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500 focus:bg-black/10 dark:focus:bg-white/[0.08] transition-all placeholder:text-slate-400 dark:placeholder:text-slate-700 text-sm font-medium"
+              required
+            />
+            <p className="mt-2 text-[10px] text-slate-500 dark:text-slate-400 font-bold uppercase tracking-tight">
+              {suggestedMaxPrice ? `Listing: ${(suggestedMaxPrice / 1e18).toFixed(6)} ETH/kWh` : 'Default: 0.001 ETH'}
+            </p>
+          </div>
+
+          {error && (
+            <div className="mb-6 bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 px-4 py-3 rounded-xl text-[10px] font-black uppercase tracking-tight">
+              {error}
             </div>
+          )}
 
-            <div className="mb-4">
-              <label
-                htmlFor="maxPrice"
-                className="block text-sm font-medium text-gray-700 mb-2"
-              >
-                Max Price per kWh (ETH)
-              </label>
-              <input
-                type="number"
-                id="maxPrice"
-                step="0.000001"
-                min="0.000001"
-                value={maxPrice}
-                onChange={(e) => setMaxPrice(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500"
-                required
-              />
-              <p className="mt-1 text-xs text-gray-500">
-                {suggestedMaxPrice ? `Listing price: ${(suggestedMaxPrice / 1e18).toFixed(6)} ETH/kWh` : 'Default: 0.001 ETH'}
-              </p>
-            </div>
-
-            {error && (
-              <div className="mb-4 p-3 bg-red-100 border border-red-400 text-red-700 rounded">
-                {error}
-              </div>
-            )}
-
-            <div className="flex justify-end space-x-3">
-              <button
-                type="button"
-                onClick={onClose}
-                className="px-4 py-2 text-gray-700 bg-gray-200 rounded-md hover:bg-gray-300"
-                disabled={requestMutation.isLoading}
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="px-4 py-2 bg-primary-600 text-white rounded-md hover:bg-primary-700 disabled:opacity-50"
-                disabled={requestMutation.isLoading}
-              >
-                {requestMutation.isLoading ? 'Processing...' : 'Request Energy'}
-              </button>
-            </div>
-          </form>
-        </div>
+          <div className="flex justify-end space-x-4">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-6 py-3 glass text-slate-600 dark:text-slate-400 hover:bg-black/5 dark:hover:bg-white/10 rounded-xl transition-all border border-black/10 dark:border-white/10 text-[10px] font-black uppercase tracking-widest"
+              disabled={requestMutation.isLoading}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="px-6 py-3 bg-primary-500 hover:bg-primary-600 text-white rounded-xl shadow-lg shadow-primary-500/20 transition-all transform active:scale-95 disabled:opacity-30 disabled:grayscale text-[10px] font-black uppercase tracking-widest"
+              disabled={requestMutation.isLoading}
+            >
+              {requestMutation.isLoading ? 'Processing...' : 'Deploy Request'}
+            </button>
+          </div>
+        </form>
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }
 
