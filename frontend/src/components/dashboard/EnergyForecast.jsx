@@ -22,8 +22,9 @@ function EnergyForecast({ prosumerId }) {
     () => prosumerAPI.getForecast(prosumerId, 24),
     {
       enabled: !!prosumerId,
-      refetchOnWindowFocus: false, // Forecasts don't change frequently
-      staleTime: 300000, // 5 minutes
+      refetchOnWindowFocus: true,
+      refetchInterval: 30000, // poll every 30s for near-real-time updates
+      staleTime: 15000, // keep UI responsive while polling
     }
   )
 
@@ -64,7 +65,13 @@ function EnergyForecast({ prosumerId }) {
       <div className="flex justify-between items-center mb-10">
         <div>
           <p className="text-[10px] font-black text-primary-500 uppercase tracking-[0.2em] mb-1">
-            {data.forecast_type === 'ai_model' ? 'LSTM Neural Engine' : 'Statistical Model'}
+            {data.forecast_type === 'ai_model'
+              ? 'LSTM Neural Engine'
+              : data.forecast_type === 'realtime_regression'
+                ? 'Realtime Regression Engine'
+                : data.forecast_type === 'profile_fallback'
+                  ? 'Profile Fallback'
+                  : 'Statistical Model'}
           </p>
           <h2 className="text-xl font-bold text-slate-900 dark:text-white uppercase tracking-tight">
             24H Projection

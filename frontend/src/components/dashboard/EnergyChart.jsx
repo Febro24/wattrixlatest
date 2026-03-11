@@ -22,10 +22,10 @@ function EnergyChart({ data, loading, timeRange, onTimeRangeChange }) {
     return [...data].reverse().map((item) => {
       const date = parseISO(item.timestamp)
       // Format time: HH:mm for single day, MMM dd for multiple days
-      const is7d = timeRange === '7d'
+      const is1d = timeRange === '1d'
 
       return {
-        time: is7d ? format(date, 'HH:mm') : format(date, 'MMM dd'),
+        time: is1d ? format(date, 'HH:mm') : format(date, 'MMM dd'),
         dateLabel: format(date, 'MMM dd'),
         fullTime: format(date, 'MMM dd, HH:mm'),
         timestamp: item.timestamp,
@@ -37,9 +37,9 @@ function EnergyChart({ data, loading, timeRange, onTimeRangeChange }) {
   }, [data, timeRange])
 
   const timeRangeOptions = [
+    { value: '1d', label: '1D' },
     { value: '7d', label: '7D' },
     { value: '30d', label: '30D' },
-    { value: '90d', label: '90D' },
   ]
 
   if (loading) {

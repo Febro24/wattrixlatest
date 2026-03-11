@@ -5,9 +5,7 @@ This module defines the neural network architecture for time-series forecasting
 of renewable energy generation and consumption patterns.
 """
 import numpy as np
-import keras
-from keras import layers
-from typing import Tuple, Optional
+from typing import Tuple, Optional, Any
 
 
 class EnergyForecastModel:
@@ -46,7 +44,7 @@ class EnergyForecastModel:
         self.scaler = None
         self.feature_names = None
         
-    def build_model(self, output_features: int = 2) -> keras.Model:
+    def build_model(self, output_features: int = 2) -> Any:
         """
         Build the LSTM model architecture.
         
@@ -63,6 +61,16 @@ class EnergyForecastModel:
         Returns:
             Compiled Keras model
         """
+        try:
+            from tensorflow import keras  # type: ignore
+            from tensorflow.keras import layers  # type: ignore
+        except Exception as e:  # pragma: no cover
+            raise ImportError(
+                "TensorFlow/Keras could not be imported. "
+                "This environment can still use the regression forecast path, "
+                "but LSTM forecasting requires a working TensorFlow install. "
+                f"Original error: {e}"
+            ) from e
         # Input layer
         inputs = layers.Input(shape=(self.sequence_length, self.input_features))
         

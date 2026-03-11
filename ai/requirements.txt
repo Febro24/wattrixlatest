@@ -1,16 +1,19 @@
-# Core ML libraries
-numpy==1.24.3
-pandas==2.0.3
-scikit-learn==1.3.0
+# Build tools (avoids "Cannot import setuptools.build_meta" when building from source)
+setuptools>=65.0.0
+wheel
 
-# Deep Learning (using TensorFlow/Keras for LSTM)
-tensorflow==2.13.0
+# Core ML libraries (flexible versions for prebuilt wheels)
+numpy>=1.24,<3
+pandas>=2.0
+scikit-learn>=1.3
+
+# Deep Learning (TensorFlow includes Keras)
+tensorflow>=2.13
 
 # Data visualization
-matplotlib==3.7.2
-seaborn==0.12.2
+matplotlib>=3.7
+seaborn>=0.12
 
 # Utilities
-python-dateutil==2.8.2
-pyyaml==6.0
-
+python-dateutil>=2.8
+pyyaml>=6.0

@@ -14,11 +14,13 @@ from typing import Tuple, Optional
 import json
 import pickle
 
-# Add parent directory to path for imports
-sys.path.append(str(Path(__file__).parent.parent))
+# Ensure repo root is importable when running as a script
+repo_root = Path(__file__).resolve().parents[2]
+if str(repo_root) not in sys.path:
+    sys.path.insert(0, str(repo_root))
 
-from models.energy_forecast_model import EnergyForecastModel, SimpleRegressionModel
-from utils.data_processor import EnergyDataProcessor
+from ai.models.energy_forecast_model import EnergyForecastModel, SimpleRegressionModel
+from ai.utils.data_processor import EnergyDataProcessor
 
 # Configure logging
 logging.basicConfig(
@@ -61,8 +63,8 @@ class EnergyForecaster:
         
         # Standardize Keras loading for Keras 3
         if os.path.exists(lstm_model_path) or os.path.exists(final_model_path):
-            import keras
-            
+            from tensorflow import keras
+
             self.model_type = 'lstm'
             model_path = lstm_model_path if os.path.exists(lstm_model_path) else final_model_path
             
@@ -281,7 +283,7 @@ def main():
     future_timestamps = pd.date_range(
         start=last_timestamp + pd.Timedelta(hours=1),
         periods=len(gen_pred),
-        freq='H'
+        freq='h'
     )
     
     predictions_df = pd.DataFrame({
