@@ -213,7 +213,10 @@ function HouseCardItem({ house, onUpdate }) {
     >
       <CardHeader>
         <HouseInfo>
-          <HouseID>NODE_{house.house_id.toString().padStart(3, '0')}</HouseID>
+          <HouseID>
+            NODE_{house.house_id.toString().padStart(3, '0')} 
+            {house.owner_name && ` • ${house.owner_name}`}
+          </HouseID>
           <HouseAddress title={house.house_address}>{house.house_address}</HouseAddress>
         </HouseInfo>
         <StatusBadge isNetProducer={isNetProducer}>

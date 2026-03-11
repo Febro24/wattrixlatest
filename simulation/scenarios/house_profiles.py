@@ -132,7 +132,8 @@ def create_house_from_profile(profile: dict) -> SmartHouse:
         solar_panel=solar_panel,
         consumption_profile=consumption_profile,
         battery_capacity_kwh=profile.get('battery_capacity_kwh', 0.0),
-        battery_efficiency=0.9
+        battery_efficiency=0.9,
+        owner_name=profile.get('owner_name', '')
     )
     
     return house
@@ -158,6 +159,7 @@ def create_houses_for_prosumers(prosumer_list: list) -> list:
         profile = profiles[profile_index].copy()
         profile['house_id'] = pid
         profile['house_address'] = address
+        profile['owner_name'] = prosumer.get('user__username', '')
         houses.append(create_house_from_profile(profile))
     return houses
 

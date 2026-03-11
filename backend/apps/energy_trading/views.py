@@ -10,7 +10,10 @@ from django.db.models import Sum, Q, Count, F
 from django.utils import timezone
 from datetime import timedelta
 from decimal import Decimal
-from .models import Prosumer, EnergyData, EnergyListing, Transaction, Wallet, WalletTransaction, ProsumerSimulation
+from .models import (
+    Prosumer, EnergyData, EnergyListing, Transaction, Wallet, 
+    WalletTransaction, ProsumerSimulation, EnergySimulationData
+)
 from .serializers import (
     ProsumerSerializer, EnergyDataSerializer, EnergyDataCreateSerializer,
     EnergyListingSerializer, EnergyListingCreateSerializer, TransactionSerializer,
@@ -106,12 +109,27 @@ class ProsumerViewSet(viewsets.ReadOnlyModelViewSet):
         prev_earnings = float(previous_sales.aggregate(s=Sum('tokens_spent'))['s'] or 0)
         total_earnings = float(sales_tx.aggregate(s=Sum('tokens_spent'))['s'] or 0)
 
+        # Totals from all transactions
+        total_sold_all = float(sales_tx.aggregate(s=Sum('energy_amount'))['s'] or 0)
+        total_bought_all = float(Transaction.objects.filter(buyer=prosumer).aggregate(s=Sum('energy_amount'))['s'] or 0)
+
         # Current period energy sold/bought from transactions
         current_sold_kwh = float(current_sales.aggregate(s=Sum('energy_amount'))['s'] or 0)
         current_bought_kwh = float(
             Transaction.objects.filter(buyer=prosumer, timestamp__gte=thirty_days_ago)
             .aggregate(s=Sum('energy_amount'))['s'] or 0
         )
+        
+        # --- Excess Distribution (last 30 days) ---
+        sim_data = EnergySimulationData.objects.filter(
+            prosumer=prosumer,
+            timestamp__gte=thirty_days_ago
+        )
+        
+        current_exported_grid = float(sim_data.aggregate(s=Sum('exported_to_grid'))['s'] or 0)
+        current_imported_grid = float(sim_data.aggregate(s=Sum('imported_from_grid'))['s'] or 0)
+        current_battery_stored = float(sim_data.aggregate(s=Sum('battery_charged'))['s'] or 0)
+        current_battery_used = float(sim_data.aggregate(s=Sum('battery_discharged'))['s'] or 0)
 
         # --- Percentage changes (current vs previous 30-day period) ---
         def pct_change(current, previous):
@@ -140,11 +158,11 @@ class ProsumerViewSet(viewsets.ReadOnlyModelViewSet):
 
         stats = {
             'prosumer_id': prosumer.id,
-            # Totals from prosumer model
+            # Totals aggregated from all records
             'total_energy_generated': float(prosumer.total_energy_generated),
             'total_energy_consumed': float(prosumer.total_energy_consumed),
-            'total_energy_sold': float(prosumer.total_energy_sold),
-            'total_energy_bought': float(prosumer.total_energy_bought),
+            'total_energy_sold': total_sold_all,
+            'total_energy_bought': total_bought_all,
             'energy_balance': float(prosumer.energy_balance),
             # Period data
             'recent_generated': current_gen,
@@ -161,6 +179,11 @@ class ProsumerViewSet(viewsets.ReadOnlyModelViewSet):
             # Period energy traded
             'current_sold_kwh': current_sold_kwh,
             'current_bought_kwh': current_bought_kwh,
+            # Excess Distribution (30d)
+            'current_exported_grid': current_exported_grid,
+            'current_imported_grid': current_imported_grid,
+            'current_battery_stored': current_battery_stored,
+            'current_battery_used': current_battery_used,
             # Percentage changes (30-day vs previous 30-day)
             'gen_change_pct': gen_change,
             'con_change_pct': con_change,

@@ -28,7 +28,7 @@ def _get_prosumer_list_for_engine():
     """Prosumers to include in the engine: all active (single shared engine)."""
     from backend.apps.energy_trading.models import Prosumer
     qs = Prosumer.objects.filter(is_active=True).order_by('id')
-    return list(qs.values('id', 'house_address'))
+    return list(qs.values('id', 'house_address', 'user__username'))
 
 
 def _build_engine(prosumer_list: List[Dict]) -> Any:
@@ -142,6 +142,7 @@ def get_current_state(user=None, all_houses=False) -> List[Dict[str, Any]]:
         result.append({
             'house_id': hid,
             'house_address': d.get('house_address', ''),
+            'owner_name': d.get('owner_name', ''),
             'energy_generated': d['energy_generated'],
             'energy_consumed': d['energy_consumed'],
             'energy_surplus': d['energy_surplus'],
@@ -199,6 +200,7 @@ def update_house(user, house_id: int, solar_capacity_kw: Optional[float] = None,
             return {
                 'house_id': d['house_id'],
                 'house_address': d.get('house_address', ''),
+                'owner_name': d.get('owner_name', ''),
                 'energy_generated': d['energy_generated'],
                 'energy_consumed': d['energy_consumed'],
                 'energy_surplus': d['energy_surplus'],

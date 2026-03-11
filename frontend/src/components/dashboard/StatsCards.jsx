@@ -73,6 +73,11 @@ function StatsCards({ prosumers }) {
       currentPeriodTransactions: statsData.current_period_transactions || 0,
       activeListings: statsData.active_listings || 0,
       recentTransactions: statsData.recent_transactions || [],
+      // Excess Distribution
+      currentExportedGrid: statsData.current_exported_grid || 0,
+      currentImportedGrid: statsData.current_imported_grid || 0,
+      currentBatteryStored: statsData.current_battery_stored || 0,
+      currentBatteryUsed: statsData.current_battery_used || 0,
     }
   }, [prosumers, statsData])
 
@@ -115,6 +120,23 @@ function StatsCards({ prosumers }) {
             label: 'Active listings',
             value: `${stats.activeListings || 0}`,
           },
+          {
+            label: '--- Excess Used ---',
+            value: '',
+            isNote: true,
+          },
+          {
+            label: 'Sold P2P (30d)',
+            value: `${(stats.currentSoldKwh || 0).toFixed(2)} kWh`,
+          },
+          {
+            label: 'To Grid (30d)',
+            value: `${(stats.currentExportedGrid || 0).toFixed(2)} kWh`,
+          },
+          {
+            label: 'To Battery (30d)',
+            value: `${(stats.currentBatteryStored || 0).toFixed(2)} kWh`,
+          },
         ],
       },
     },
@@ -146,8 +168,21 @@ function StatsCards({ prosumers }) {
             highlight: true,
           },
           {
-            label: 'Energy bought (30d)',
+            label: '--- Source Mix ---',
+            value: '',
+            isNote: true,
+          },
+          {
+            label: 'Bought P2P (30d)',
             value: `${(stats.currentBoughtKwh || 0).toFixed(2)} kWh`,
+          },
+          {
+            label: 'From Grid (30d)',
+            value: `${(stats.currentImportedGrid || 0).toFixed(2)} kWh`,
+          },
+          {
+            label: 'From Battery (30d)',
+            value: `${(stats.currentBatteryUsed || 0).toFixed(2)} kWh`,
           },
         ],
       },
@@ -199,7 +234,7 @@ function StatsCards({ prosumers }) {
     {
       id: 'earnings',
       title: 'Total Earnings',
-      value: `${stats.earnings.toFixed(2)} tokens`,
+      value: `${(stats.earnings / 1e18).toFixed(4)} ETH`,
       change: formatChange(stats.earningsChange),
       icon: '💰',
       color: 'bg-blue-500',
@@ -208,15 +243,15 @@ function StatsCards({ prosumers }) {
         sections: [
           {
             label: 'All-time Earnings',
-            value: `${stats.earnings.toFixed(2)} tokens`,
+            value: `${(stats.earnings / 1e18).toFixed(4)} ETH`,
           },
           {
             label: 'Last 30 days',
-            value: `${(stats.currentEarnings || 0).toFixed(2)} tokens`,
+            value: `${((stats.currentEarnings || 0) / 1e18).toFixed(4)} ETH`,
           },
           {
             label: 'Previous 30 days',
-            value: `${(stats.prevEarnings || 0).toFixed(2)} tokens`,
+            value: `${((stats.prevEarnings || 0) / 1e18).toFixed(4)} ETH`,
           },
           {
             label: 'Period change',

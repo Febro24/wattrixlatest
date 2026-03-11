@@ -33,6 +33,12 @@ function TransactionHistory({ prosumerId }) {
 
   return (
     <div className="bg-transparent">
+      <div className="flex items-center mb-8">
+        <h2 className="text-xl font-black text-slate-900 dark:text-white flex items-center transition-colors">
+          <span className="w-1.5 h-6 bg-indigo-500 rounded-full mr-3"></span>
+          Ledger Activity
+        </h2>
+      </div>
       {transactions.length === 0 ? (
         <div className="text-center py-8 text-slate-500 dark:text-slate-400 font-medium">
           No transactions detected in ledger
@@ -43,9 +49,9 @@ function TransactionHistory({ prosumerId }) {
             <thead>
               <tr className="border-b border-black/5 dark:border-white/5">
                 {[
-                  'Time', 'Type', 'Counterparty', 'Amount (kWh)', 'Price', 'Total', 'CO₂ Saved', 'Invoice'
+                  'Time', 'Type', 'Counterparty', 'Amount (kWh)', 'Price (ETH)', 'Total (ETH)', 'CO₂ Saved', 'Invoice'
                 ].map((header) => (
-                  <th key={header} className="px-4 py-4 text-left text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest bg-black/5 dark:bg-white/5 first:rounded-l-xl last:rounded-r-xl">
+                  <th key={header} className="px-6 py-5 text-left text-[11px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest bg-black/5 dark:bg-white/5 first:rounded-l-2xl last:rounded-r-2xl">
                     {header}
                   </th>
                 ))}
@@ -61,37 +67,38 @@ function TransactionHistory({ prosumerId }) {
 
                 return (
                   <tr key={tx.id} className="hover:bg-black/5 dark:hover:bg-white/5 transition-colors group">
-                    <td className="px-4 py-4 whitespace-nowrap text-xs font-medium text-slate-600 dark:text-slate-300">
+                    <td className="px-6 py-5 whitespace-nowrap text-sm font-medium text-slate-600 dark:text-slate-300">
                       {format(parseISO(tx.timestamp), 'MMM dd, HH:mm')}
                     </td>
-                    <td className={`px-4 py-4 whitespace-nowrap text-xs font-black uppercase tracking-tight ${typeColor}`}>
+                    <td className={`px-6 py-5 whitespace-nowrap text-sm font-black uppercase tracking-tight ${typeColor}`}>
                       {type}
                     </td>
-                    <td className="px-4 py-4 whitespace-nowrap text-xs font-bold text-slate-900 dark:text-white">
+                    <td className="px-6 py-5 whitespace-nowrap text-sm font-bold text-slate-900 dark:text-white">
                       {counterparty}
                     </td>
-                    <td className="px-4 py-4 whitespace-nowrap text-xs font-medium text-slate-600 dark:text-slate-300">
+                    <td className="px-6 py-5 whitespace-nowrap text-sm font-medium text-slate-600 dark:text-slate-300">
                       {parseFloat(tx.energy_amount).toFixed(2)}
                     </td>
-                    <td className="px-4 py-4 whitespace-nowrap text-xs text-slate-500 dark:text-slate-400">
-                      {parseFloat(tx.price_per_kwh).toLocaleString()}
+                    <td className="px-6 py-5 whitespace-nowrap text-sm text-slate-500 dark:text-slate-400">
+                      {(parseFloat(tx.price_per_kwh) / 1e18).toFixed(6)}
                     </td>
-                    <td className="px-4 py-4 whitespace-nowrap text-xs font-bold text-slate-900 dark:text-white">
-                      {parseFloat(tx.total_price).toLocaleString()}
+                    <td className="px-6 py-5 whitespace-nowrap text-sm font-bold text-slate-900 dark:text-white">
+                      {(parseFloat(tx.total_price) / 1e18).toFixed(4)}
                     </td>
-                    <td className="px-4 py-4 whitespace-nowrap text-xs text-emerald-600 dark:text-emerald-400 font-bold">
-                      {tx.co2_saved ? `${parseFloat(tx.co2_saved).toFixed(3)} kg` : '-'}
+                    <td className="px-6 py-5 whitespace-nowrap text-sm text-emerald-600 dark:text-emerald-400 font-bold">
+                      {(tx.co2_saved || (parseFloat(tx.energy_amount) * 0.716)).toFixed(3)} kg
                     </td>
-                    <td className="px-4 py-4 whitespace-nowrap text-sm">
+                    <td className="px-6 py-5 whitespace-nowrap text-sm">
                       {hasTradeId ? (
                         <button
                           onClick={() => {
                             setSelectedTradeId(tx.trade_id)
                             setShowInvoice(true)
                           }}
-                          className="px-3 py-1 text-[10px] font-black uppercase tracking-widest bg-primary-500/10 text-primary-600 dark:text-primary-400 border border-primary-500/20 rounded-lg hover:bg-primary-500 hover:text-white transition-all"
+                          className="w-10 h-10 flex items-center justify-center bg-primary-500/10 text-primary-600 dark:text-primary-400 border border-primary-500/20 rounded-xl hover:bg-primary-500 hover:text-white transition-all transform hover:scale-110 active:scale-95 group"
+                          title="View Invoice"
                         >
-                          View
+                          <span className="text-lg">📄</span>
                         </button>
                       ) : (
                         <span className="text-slate-300 dark:text-slate-700">-</span>

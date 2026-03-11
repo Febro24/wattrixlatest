@@ -73,7 +73,8 @@ function EnergyForecast({ prosumerId }) {
                   ? 'Profile Fallback'
                   : 'Statistical Model'}
           </p>
-          <h2 className="text-xl font-bold text-slate-900 dark:text-white uppercase tracking-tight">
+          <h2 className="text-xl font-black text-slate-900 dark:text-white uppercase tracking-tight flex items-center">
+            <span className="w-1.5 h-6 bg-sky-500 rounded-full mr-3"></span>
             24H Projection
           </h2>
         </div>
@@ -158,10 +159,10 @@ function EnergyForecast({ prosumerId }) {
             { label: 'Avg Cons', value: summary.avg_consumption, color: 'text-amber-500', bg: 'bg-amber-500/10' },
             { label: 'Avg Net', value: summary.avg_surplus, color: summary.avg_surplus >= 0 ? 'text-emerald-500' : 'text-rose-500', bg: 'bg-blue-500/10' }
           ].map((item, i) => (
-            <div key={i} className={`${item.bg} rounded-xl p-3 border border-black/5 dark:border-white/5 transition-colors`}>
-              <div className="text-[8px] text-slate-500 dark:text-slate-400 uppercase font-black tracking-widest mb-1">{item.label}</div>
-              <div className={`text-sm font-black ${item.color}`}>
-                {item.value?.toFixed(1)} <span className="text-[10px] opacity-60 font-medium">kWh</span>
+            <div key={i} className={`${item.bg} rounded-2xl p-5 border border-black/5 dark:border-white/5 transition-colors`}>
+              <div className="text-[10px] text-slate-500 dark:text-slate-400 uppercase font-black tracking-widest mb-2">{item.label}</div>
+              <div className={`text-xl font-black ${item.color}`}>
+                {item.value?.toFixed(1)} <span className="text-xs opacity-60 font-medium">kWh</span>
               </div>
             </div>
           ))}

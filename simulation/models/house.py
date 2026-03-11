@@ -232,7 +232,8 @@ class SmartHouse:
         solar_panel: SolarPanel,
         consumption_profile: ConsumptionProfile,
         battery_capacity_kwh: float = 0.0,  # 0 = no battery
-        battery_efficiency: float = 0.9
+        battery_efficiency: float = 0.9,
+        owner_name: str = ""
     ):
         """
         Initialize smart house.
@@ -244,9 +245,11 @@ class SmartHouse:
             consumption_profile: ConsumptionProfile instance
             battery_capacity_kwh: Battery storage capacity (0 = no battery)
             battery_efficiency: Battery charge/discharge efficiency
+            owner_name: Name of the owner
         """
         self.house_id = house_id
         self.house_address = house_address
+        self.owner_name = owner_name
         self.solar_panel = solar_panel
         self.consumption_profile = consumption_profile
         self.battery_capacity_kwh = battery_capacity_kwh
@@ -346,6 +349,7 @@ class SmartHouse:
         return {
             'house_id': self.house_id,
             'house_address': self.house_address,
+            'owner_name': self.owner_name,
             'timestamp': timestamp.isoformat(),
             'energy_generated': round(generation_kwh, 3),
             'energy_consumed': round(consumption_kwh, 3),

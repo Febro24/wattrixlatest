@@ -8,9 +8,11 @@ from typing import Optional
 from web3 import Web3
 from django.conf import settings
 from django.utils import timezone
+from datetime import datetime, timezone as dt_timezone
 
 from backend.apps.energy_trading.models import Prosumer, EnergyListing, Transaction
 from backend.apps.blockchain.services.web3_service import get_web3_service
+from backend.utils.trade_utils import generate_trade_id
 
 logger = logging.getLogger(__name__)
 
@@ -63,20 +65,27 @@ class BlockchainEventListener:
                 blockchain_listing_id=listing_id,
                 defaults={
                     'prosumer': prosumer,
-                    'energy_amount': float(energy_amount),
-                    'available_amount': float(available_amount),
+                    'energy_amount': energy_amount,
+                    'available_amount': available_amount,
                     'price_per_kwh': price_per_kwh,
                     'is_active': listing_data['is_active'],
-                    'created_at': timezone.datetime.fromtimestamp(
-                        listing_data['created_at'], tz=timezone.utc
+                    'expires_at': datetime.fromtimestamp(
+                        listing_data['expires_at'], tz=dt_timezone.utc
+                    ) if listing_data['expires_at'] > 0 else None,
+                    'created_at': datetime.fromtimestamp(
+                        listing_data['created_at'], tz=dt_timezone.utc
                     ),
                 }
             )
             
             if not created:
                 # Update existing listing
-                listing.available_amount = float(available_amount)
+                listing.available_amount = available_amount
                 listing.is_active = listing_data['is_active']
+                if listing_data['expires_at'] > 0:
+                    listing.expires_at = datetime.fromtimestamp(
+                        listing_data['expires_at'], tz=dt_timezone.utc
+                    )
                 listing.save()
             
             logger.info(f"Synced listing {listing_id} from blockchain")
@@ -125,17 +134,23 @@ class BlockchainEventListener:
                 listing = None
             
             # Get or create transaction
+            tokens_per_kwh = settings.WALLET_CONFIG.get('TOKENS_PER_KWH', 10.0)
+            co2_factor = settings.WALLET_CONFIG.get('CO2_SAVINGS_PER_KWH', 0.716)
+            
             transaction, created = Transaction.objects.get_or_create(
                 blockchain_transaction_id=transaction_id,
                 defaults={
+                    'trade_id': generate_trade_id(),
                     'listing': listing,
                     'buyer': buyer,
                     'seller': seller,
-                    'energy_amount': float(energy_amount),
+                    'energy_amount': energy_amount,
                     'total_price': total_price,
-                    'price_per_kwh': listing.price_per_kwh if listing else 0,
-                    'timestamp': timezone.datetime.fromtimestamp(
-                        tx_data['timestamp'], tz=timezone.utc
+                    'price_per_kwh': listing.price_per_kwh if listing else (Decimal(total_price) / energy_amount if energy_amount > 0 else 0),
+                    'tokens_spent': float(energy_amount) * tokens_per_kwh,
+                    'co2_saved': float(energy_amount) * co2_factor,
+                    'timestamp': datetime.fromtimestamp(
+                        tx_data['timestamp'], tz=dt_timezone.utc
                     ),
                 }
             )

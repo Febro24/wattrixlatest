@@ -230,19 +230,11 @@ function Dashboard() {
                   />
                 </div>
 
-                <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
-                  <div className="glass-card p-6 border-none">
-                    <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-6 flex items-center">
-                      <span className="w-1.5 h-6 bg-sky-500 rounded-full mr-3"></span>
-                      Neural Forecast
-                    </h3>
+                <div className="grid grid-cols-1 gap-8">
+                  <div className="glass-card p-8 border-none bg-white/5">
                     <EnergyForecast prosumerId={selectedHouseId} />
                   </div>
-                  <div className="glass-card p-6 border-none">
-                    <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-6 flex items-center">
-                      <span className="w-1.5 h-6 bg-indigo-500 rounded-full mr-3"></span>
-                      Ledger Activity
-                    </h3>
+                  <div className="glass-card p-8 border-none bg-white/5">
                     <TransactionHistory prosumerId={selectedHouseId} />
                   </div>
                 </div>

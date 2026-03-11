@@ -142,13 +142,19 @@ function TradeInvoiceModal({ tradeId, isOpen, onClose }) {
                 </div>
               )}
 
-              {/* Close Button */}
-              <div className="flex justify-end pt-6 border-t border-black/5 dark:border-white/5">
+              {/* Actions */}
+              <div className="flex justify-end items-center space-x-4 pt-6 border-t border-black/5 dark:border-white/5 no-print">
+                <button
+                  onClick={() => window.print()}
+                  className="px-6 py-3 bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/20 text-slate-700 dark:text-slate-200 rounded-xl transition-all transform active:scale-95 text-[10px] font-black uppercase tracking-widest flex items-center"
+                >
+                  <span className="mr-2">📥</span> Download PDF
+                </button>
                 <button
                   onClick={onClose}
                   className="px-8 py-3 bg-primary-500 hover:bg-primary-600 text-white rounded-xl shadow-lg shadow-primary-500/20 transition-all transform active:scale-95 text-[10px] font-black uppercase tracking-widest"
                 >
-                  Confirm & Dismiss
+                  Dismiss
                 </button>
               </div>
             </div>

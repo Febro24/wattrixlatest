@@ -191,15 +191,28 @@ class SimulationPersistenceService:
     def _update_prosumer_totals(prosumer: Prosumer):
         """Update prosumer total statistics."""
         from django.db.models import Sum
+        from backend.apps.energy_trading.models import Transaction, EnergyData
         
         totals = EnergyData.objects.filter(prosumer=prosumer).aggregate(
             total_gen=Sum('energy_generated'),
             total_cons=Sum('energy_consumed')
         )
         
+        # Aggregate transactions
+        trading_totals = {
+            'total_sold': Transaction.objects.filter(seller=prosumer).aggregate(s=Sum('energy_amount'))['s'] or Decimal('0'),
+            'total_bought': Transaction.objects.filter(buyer=prosumer).aggregate(s=Sum('energy_amount'))['s'] or Decimal('0'),
+        }
+        
         prosumer.total_energy_generated = totals['total_gen'] or Decimal('0')
         prosumer.total_energy_consumed = totals['total_cons'] or Decimal('0')
-        prosumer.save(update_fields=['total_energy_generated', 'total_energy_consumed'])
+        prosumer.total_energy_sold = trading_totals['total_sold']
+        prosumer.total_energy_bought = trading_totals['total_bought']
+        
+        prosumer.save(update_fields=[
+            'total_energy_generated', 'total_energy_consumed', 
+            'total_energy_sold', 'total_energy_bought'
+        ])
     
     @staticmethod
     def _create_or_update_listing(prosumer: Prosumer, surplus: Decimal, stats: Dict):
