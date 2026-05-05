@@ -16,7 +16,7 @@ function TradeInvoiceModal({ tradeId, isOpen, onClose }) {
 
   return (
     <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-[1000] p-4 transition-all">
-      <div className="glass-card max-w-2xl w-full max-h-[90vh] overflow-y-auto border-none scale-in-center">
+      <div className="glass-card max-w-2xl w-full max-h-[90vh] overflow-y-auto border-none scale-in-center print-area">
         <div className="p-8">
           <div className="flex justify-between items-start mb-6">
             <h2 className="text-xl font-black text-slate-900 dark:text-white uppercase tracking-tight">Trade Invoice</h2>
@@ -145,7 +145,54 @@ function TradeInvoiceModal({ tradeId, isOpen, onClose }) {
               {/* Actions */}
               <div className="flex justify-end items-center space-x-4 pt-6 border-t border-black/5 dark:border-white/5 no-print">
                 <button
-                  onClick={() => window.print()}
+                  onClick={() => {
+                    const printContent = document.querySelector('.print-area');
+                    const iframe = document.createElement('iframe');
+                    iframe.style.position = 'fixed';
+                    iframe.style.right = '0';
+                    iframe.style.bottom = '0';
+                    iframe.style.width = '0';
+                    iframe.style.height = '0';
+                    iframe.style.border = '0';
+                    document.body.appendChild(iframe);
+                    
+                    const iframeDoc = iframe.contentWindow.document;
+                    iframeDoc.open();
+                    
+                    const styleTags = document.querySelectorAll('style, link[rel="stylesheet"]');
+                    let stylesHtml = '';
+                    styleTags.forEach(tag => {
+                      stylesHtml += tag.outerHTML;
+                    });
+                    
+                    iframeDoc.write(`
+                      <html>
+                        <head>
+                          <title>Trade Invoice - ${invoice.trade_id}</title>
+                          ${stylesHtml}
+                          <style>
+                            @page { margin: 20px; size: auto; }
+                            body { background: transparent !important; margin: 0; padding: 20px; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+                            .no-print { display: none !important; }
+                            .print-area { position: static !important; max-height: none !important; width: 100% !important; border: 1px solid rgba(0,0,0,0.1) !important; transform: none !important; }
+                            .dark .print-area { border: 1px solid rgba(255,255,255,0.1) !important; }
+                          </style>
+                        </head>
+                        <body class="${document.documentElement.className}">
+                          ${printContent.outerHTML}
+                        </body>
+                      </html>
+                    `);
+                    iframeDoc.close();
+                    
+                    iframe.onload = () => {
+                      setTimeout(() => {
+                        iframe.contentWindow.focus();
+                        iframe.contentWindow.print();
+                        setTimeout(() => document.body.removeChild(iframe), 1000);
+                      }, 500);
+                    };
+                  }}
                   className="px-6 py-3 bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/20 text-slate-700 dark:text-slate-200 rounded-xl transition-all transform active:scale-95 text-[10px] font-black uppercase tracking-widest flex items-center"
                 >
                   <span className="mr-2">📥</span> Download PDF

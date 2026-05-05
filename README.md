@@ -1,6 +1,6 @@
 # WATTRIX
 
-Wattrix is a blockchain-based peer-to-peer renewable energy trading system that enables houses to trade surplus solar energy using smart contracts, AI forecasting, and real-time dashboards.
+Wattrix is an AI-driven peer-to-peer renewable energy trading platform that enables prosumers to buy and sell surplus solar energy directly using blockchain smart contracts designed for EVM-compatible networks like Polygon (currently utilizing a local Ganache blockchain for development). The system integrates a bidirectional LSTM neural network for short-term energy forecasting, a Python-based multi-house simulation engine, and a Django REST API backend for marketplace logic. A React-based frontend features a modern, responsive landing page and an interactive dashboard providing real-time monitoring, on-chain/off-chain synchronized wallet management, and AI-driven trading recommendations, while CO2 savings are tracked for every completed trade. The platform delivers a transparent, decentralized, and intelligent solution for residential energy trading without the need for centralized intermediaries.
 
 ## 🚀 Quick Start
 

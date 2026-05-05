@@ -650,6 +650,17 @@ class Web3Service:
             return {"success": False, "error": str(e)}
 
 
+    def get_wallet_balance(self, wallet_address: str) -> int:
+        """Get the native token balance in wei for the given wallet address."""
+        if not self.is_connected() or not wallet_address:
+            return 0
+        try:
+            account = self.get_account(wallet_address)
+            return self.w3.eth.get_balance(account)
+        except Exception as e:
+            logger.error(f"Error getting balance for {wallet_address}: {e}")
+            return 0
+
 # Singleton instance
 _web3_service = None
 

@@ -4,6 +4,8 @@ import { useNavigate } from 'react-router-dom'
 import DeleteAccountModal from './DeleteAccountModal'
 import ThemeToggle from './ThemeToggle'
 
+import logoImg from '../../assets/wattrix-logo.png'
+
 function Header() {
   const navigate = useNavigate()
   const [showDeleteModal, setShowDeleteModal] = useState(false)
@@ -19,16 +21,14 @@ function Header() {
         <div className="flex justify-between items-center py-4">
           <div className="flex items-center space-x-6">
             <div className="flex items-center space-x-2 group cursor-pointer" onClick={() => navigate('/')}>
-              <div className="w-8 h-8 rounded-lg bg-primary-500 flex items-center justify-center shadow-lg shadow-primary-500/30 group-hover:scale-110 transition-transform">
-                <span className="text-white font-bold">W</span>
-              </div>
-              <h1 className="text-2xl font-bold bg-gradient-to-r from-slate-900 via-slate-700 to-slate-900 dark:from-white dark:via-gray-400 dark:to-white bg-clip-text text-transparent group-hover:from-primary-400 group-hover:to-primary-600 transition-all">
-                Wattrix
+              <img src={logoImg} alt="WATTRIX Logo" className="h-8 w-auto drop-shadow-md transition-transform group-hover:scale-110" style={{ filter: 'drop-shadow(0 0 6px rgba(0,212,255,0.4))' }} />
+              <h1 className="text-2xl font-bold bg-gradient-to-r from-slate-900 via-slate-700 to-slate-900 dark:from-white dark:via-gray-400 dark:to-white bg-clip-text text-transparent group-hover:from-primary-400 group-hover:to-primary-600 transition-all" style={{ fontFamily: "'Orbitron', sans-serif" }}>
+                WATTRIX
               </h1>
             </div>
             <nav className="hidden md:flex items-center space-x-1">
               <button
-                onClick={() => navigate('/')}
+                onClick={() => navigate('/dashboard')}
                 className="px-4 py-2 text-sm font-medium text-slate-600 dark:text-gray-300 hover:text-primary-500 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5 rounded-lg transition-all"
               >
                 Dashboard

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { authAPI } from '../services/api'
 import ThemeToggle from '../components/layout/ThemeToggle'
+import logoImg from '../assets/wattrix-logo.png'
 
 function Login() {
   const [username, setUsername] = useState('')
@@ -18,7 +19,7 @@ function Login() {
 
     try {
       await authAPI.login(username, password)
-      navigate('/')
+      navigate('/dashboard')
     } catch (err) {
       setError(err.response?.data?.non_field_errors?.[0] || err.response?.data?.error || 'Invalid credentials')
     } finally {
@@ -31,7 +32,7 @@ function Login() {
     setMetaMaskLoading(true)
     try {
       await authAPI.loginWithMetaMask()
-      navigate('/')
+      navigate('/dashboard')
     } catch (err) {
       setError(err.response?.data?.error || err.message || 'MetaMask login failed')
     } finally {
@@ -50,12 +51,10 @@ function Login() {
       <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-indigo-500/20 dark:bg-indigo-500/10 blur-[120px] rounded-full"></div>
 
       <div className="max-w-md w-full p-10 glass-card border-none relative z-10 scale-in-center">
-        <div className="text-center mb-10">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-primary-500 to-primary-700 shadow-lg shadow-primary-500/20 mb-6 text-3xl">
-            ⚡
-          </div>
-          <h1 className="text-4xl font-black text-slate-900 dark:text-white tracking-tighter mb-2">
-            WATTRIX <span className="text-primary-500">PROTOCOL</span>
+        <div className="text-center mb-10 flex flex-col items-center">
+          <img src={logoImg} alt="WATTRIX Logo" className="h-16 w-auto drop-shadow-md mb-4 hover:scale-105 transition-transform" style={{ filter: 'drop-shadow(0 0 12px rgba(0,212,255,0.4))' }} />
+          <h1 className="text-4xl font-black bg-gradient-to-r from-slate-900 via-slate-700 to-slate-900 dark:from-white dark:via-gray-400 dark:to-white bg-clip-text text-transparent tracking-tighter mb-2" style={{ fontFamily: "'Orbitron', sans-serif" }}>
+            WATTRIX
           </h1>
           <p className="text-slate-500 dark:text-slate-500 text-sm font-bold uppercase tracking-widest">
             Identity Authorization

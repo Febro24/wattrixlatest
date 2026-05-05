@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { authAPI } from '../services/api'
 import ThemeToggle from '../components/layout/ThemeToggle'
+import logoImg from '../assets/wattrix-logo.png'
 
 function Signup() {
   const [username, setUsername] = useState('')
@@ -27,7 +28,7 @@ function Signup() {
 
     try {
       await authAPI.signup(username, email, password, houseAddress)
-      navigate('/')
+      navigate('/dashboard')
     } catch (err) {
       setError(err.response?.data?.error || 'Failed to create account')
     } finally {
@@ -46,12 +47,10 @@ function Signup() {
       <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-indigo-500/20 dark:bg-indigo-500/10 blur-[120px] rounded-full"></div>
 
       <div className="max-w-lg w-full p-10 glass-card border-none relative z-10 scale-in-center">
-        <div className="text-center mb-10">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-primary-500 to-primary-700 shadow-lg shadow-primary-500/20 mb-6 text-2xl">
-            🌐
-          </div>
-          <h1 className="text-3xl font-black text-slate-900 dark:text-white tracking-tighter mb-2">
-            JOIN THE <span className="text-primary-500">NETWORK</span>
+        <div className="text-center mb-10 flex flex-col items-center">
+          <img src={logoImg} alt="WATTRIX Logo" className="h-16 w-auto drop-shadow-md mb-4 hover:scale-105 transition-transform" style={{ filter: 'drop-shadow(0 0 12px rgba(0,212,255,0.4))' }} />
+          <h1 className="text-4xl font-black bg-gradient-to-r from-slate-900 via-slate-700 to-slate-900 dark:from-white dark:via-gray-400 dark:to-white bg-clip-text text-transparent tracking-tighter mb-2" style={{ fontFamily: "'Orbitron', sans-serif" }}>
+            WATTRIX
           </h1>
           <p className="text-slate-500 dark:text-slate-500 text-xs font-bold uppercase tracking-widest">
             Protocol Node Initialization

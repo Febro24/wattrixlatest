@@ -105,9 +105,9 @@ class ProsumerViewSet(viewsets.ReadOnlyModelViewSet):
         current_sales = sales_tx.filter(timestamp__gte=thirty_days_ago)
         previous_sales = sales_tx.filter(timestamp__gte=sixty_days_ago, timestamp__lt=thirty_days_ago)
 
-        current_earnings = float(current_sales.aggregate(s=Sum('tokens_spent'))['s'] or 0)
-        prev_earnings = float(previous_sales.aggregate(s=Sum('tokens_spent'))['s'] or 0)
-        total_earnings = float(sales_tx.aggregate(s=Sum('tokens_spent'))['s'] or 0)
+        current_earnings = float(current_sales.aggregate(s=Sum('total_price'))['s'] or 0)
+        prev_earnings = float(previous_sales.aggregate(s=Sum('total_price'))['s'] or 0)
+        total_earnings = float(sales_tx.aggregate(s=Sum('total_price'))['s'] or 0)
 
         # Totals from all transactions
         total_sold_all = float(sales_tx.aggregate(s=Sum('energy_amount'))['s'] or 0)
@@ -943,16 +943,23 @@ class WalletView(APIView):
     permission_classes = [IsAuthenticated]
     
     def get(self, request):
-        """Get current user's wallet."""
+        """Get current user's wallet, synced with blockchain balance."""
+        wallet, created = Wallet.objects.get_or_create(user=request.user, defaults={'token_balance': 0.0})
+        
         try:
-            wallet = Wallet.objects.get(user=request.user)
-            serializer = WalletSerializer(wallet)
-            return Response(serializer.data)
-        except Wallet.DoesNotExist:
-            # Create wallet if it doesn't exist (for existing users)
-            wallet = Wallet.objects.create(user=request.user, token_balance=0.0)
-            serializer = WalletSerializer(wallet)
-            return Response(serializer.data, status=status.HTTP_201_CREATED)
+            prosumer = Prosumer.objects.get(user=request.user, is_active=True)
+            if prosumer.wallet_address:
+                web3_service = get_web3_service()
+                balance_wei = web3_service.get_wallet_balance(prosumer.wallet_address)
+                # Convert wei to token balance (1 Token = 1 MATIC/ETH)
+                wallet.token_balance = float(balance_wei) / 1e18
+                wallet.save(update_fields=['token_balance', 'updated_at'])
+        except Prosumer.DoesNotExist:
+            pass
+            
+        serializer = WalletSerializer(wallet)
+        status_code = status.HTTP_201_CREATED if created else status.HTTP_200_OK
+        return Response(serializer.data, status=status_code)
 
 
 class WalletTransactionListView(APIView):
