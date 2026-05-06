@@ -145,6 +145,13 @@ CORS_ALLOWED_ORIGINS = [
 
 CORS_ALLOW_CREDENTIALS = True
 
+CSRF_TRUSTED_ORIGINS = [
+    "http://localhost:3000",
+    "http://localhost:5173",
+    "http://127.0.0.1:3000",
+    "http://127.0.0.1:5173",
+]
+
 # Blockchain/Web3 Configuration
 BLOCKCHAIN_CONFIG = {
     'WEB3_PROVIDER_URL': os.getenv('WEB3_PROVIDER_URL', 'http://127.0.0.1:7545'),

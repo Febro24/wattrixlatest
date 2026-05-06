@@ -11,6 +11,13 @@ Wattrix is an AI-driven peer-to-peer renewable energy trading platform that enab
 git clone <repository-url>
 cd WATTRIX
 
+python -m venv venv
+venv\Scripts\activate
+pip install -r backend/requirements.txt
+pip install -r simulation/requirements.txt
+pip install -r ai/requirements.txt
+
+
 # 2. Run complete system test
 bash scripts/test_system.sh
 
