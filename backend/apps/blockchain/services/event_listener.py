@@ -10,9 +10,9 @@ from django.conf import settings
 from django.utils import timezone
 from datetime import datetime, timezone as dt_timezone
 
-from backend.apps.energy_trading.models import Prosumer, EnergyListing, Transaction
+from backend.apps.energy_trading.models import Prosumer, EnergyListing, Transaction, Wallet, WalletTransaction
 from backend.apps.blockchain.services.web3_service import get_web3_service
-from backend.utils.trade_utils import generate_trade_id
+from backend.utils.trade_utils import generate_trade_id, calculate_tokens_for_energy
 
 logger = logging.getLogger(__name__)
 
@@ -147,7 +147,7 @@ class BlockchainEventListener:
                     'energy_amount': energy_amount,
                     'total_price': total_price,
                     'price_per_kwh': listing.price_per_kwh if listing else (Decimal(total_price) / energy_amount if energy_amount > 0 else 0),
-                    'tokens_spent': float(energy_amount) * tokens_per_kwh,
+                    'tokens_spent': calculate_tokens_for_energy(float(energy_amount)),
                     'co2_saved': float(energy_amount) * co2_factor,
                     'timestamp': datetime.fromtimestamp(
                         tx_data['timestamp'], tz=dt_timezone.utc
@@ -156,6 +156,43 @@ class BlockchainEventListener:
             )
             
             if created:
+                tokens_spent = transaction.tokens_spent
+                # Perform wallet transfers (atomic operation)
+
+                # Perform wallet transfers (atomic operation)
+                from django.db import transaction as db_transaction
+                try:
+                    with db_transaction.atomic():
+                        # 1. Debit Buyer
+                        buyer_wallet, _ = Wallet.objects.get_or_create(user=buyer.user)
+                        buyer_wallet.token_balance -= float(tokens_spent)
+                        buyer_wallet.save(update_fields=['token_balance'])
+                        
+                        WalletTransaction.objects.create(
+                            wallet=buyer_wallet,
+                            amount=-float(tokens_spent),
+                            transaction_type='DEBIT',
+                            linked_trade=transaction,
+                            reference_id=f"DEBIT-{transaction.trade_id}"
+                        )
+
+                        # 2. Credit Seller
+                        seller_wallet, _ = Wallet.objects.get_or_create(user=seller.user)
+                        seller_wallet.token_balance += float(tokens_spent)
+                        seller_wallet.save(update_fields=['token_balance'])
+                        
+                        WalletTransaction.objects.create(
+                            wallet=seller_wallet,
+                            amount=float(tokens_spent),
+                            transaction_type='CREDIT',
+                            linked_trade=transaction,
+                            reference_id=f"CREDIT-{transaction.trade_id}"
+                        )
+                        
+                        logger.info(f"Wallet settlement complete for trade {transaction.trade_id}: {tokens_spent} tokens")
+                except Exception as e:
+                    logger.error(f"Wallet settlement failed for trade {transaction.trade_id}: {e}")
+
                 logger.info(f"Synced transaction {transaction_id} from blockchain")
             
             return transaction

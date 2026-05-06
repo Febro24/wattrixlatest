@@ -47540,12 +47540,12 @@
     "5777": {
       "events": {},
       "links": {},
-      "address": "0xA91eca1d16AFDdB56c11B58f727E307A9029edF8",
-      "transactionHash": "0x23d4ef0749056f75932163a482494b7e937135084ff8b7025b627def8f4187e7"
+      "address": "0x56Db600247E2AB5b38a87f7Cf74D5262F360F1Bf",
+      "transactionHash": "0xb9696c1e01e9f7d0e06bef9d5f38d40710d78cd2d68ee9cfcee4a9aff5883f1e"
     }
   },
   "schemaVersion": "3.4.16",
-  "updatedAt": "2026-05-06T04:31:01.912Z",
+  "updatedAt": "2026-05-06T05:50:28.895Z",
   "devdoc": {
     "details": "Allows houses to register as prosumers, list energy surplus, and trade energy",
     "events": {

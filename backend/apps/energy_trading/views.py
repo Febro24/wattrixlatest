@@ -105,9 +105,20 @@ class ProsumerViewSet(viewsets.ReadOnlyModelViewSet):
         current_sales = sales_tx.filter(timestamp__gte=thirty_days_ago)
         previous_sales = sales_tx.filter(timestamp__gte=sixty_days_ago, timestamp__lt=thirty_days_ago)
 
-        current_earnings = float(current_sales.aggregate(s=Sum('total_price'))['s'] or 0)
-        prev_earnings = float(previous_sales.aggregate(s=Sum('total_price'))['s'] or 0)
-        total_earnings = float(sales_tx.aggregate(s=Sum('total_price'))['s'] or 0)
+        current_earnings = float(current_sales.aggregate(s=Sum('tokens_spent'))['s'] or 0)
+        prev_earnings = float(previous_sales.aggregate(s=Sum('tokens_spent'))['s'] or 0)
+        total_earnings = float(sales_tx.aggregate(s=Sum('tokens_spent'))['s'] or 0)
+
+        # ETH/Wei earnings (seller side)
+        current_earnings_wei = float(current_sales.aggregate(s=Sum('total_price'))['s'] or 0)
+        prev_earnings_wei = float(previous_sales.aggregate(s=Sum('total_price'))['s'] or 0)
+        total_earnings_wei = float(sales_tx.aggregate(s=Sum('total_price'))['s'] or 0)
+
+        # INR earnings (based on tokens * INR_PER_TOKEN)
+        inr_per_token = settings.WALLET_CONFIG.get('INR_PER_TOKEN', 1.0)
+        current_earnings_inr = current_earnings * inr_per_token
+        prev_earnings_inr = prev_earnings * inr_per_token
+        total_earnings_inr = total_earnings * inr_per_token
 
         # Totals from all transactions
         total_sold_all = float(sales_tx.aggregate(s=Sum('energy_amount'))['s'] or 0)
@@ -141,6 +152,7 @@ class ProsumerViewSet(viewsets.ReadOnlyModelViewSet):
         con_change = pct_change(current_con, prev_con)
         co2_change = pct_change(current_co2, prev_co2)  # Tracks generation change since CO₂ ∝ generation
         earnings_change = pct_change(current_earnings, prev_earnings)
+        earnings_change_wei = pct_change(current_earnings_wei, prev_earnings_wei)
 
         # Recent transactions summary (last 5 for tooltip)
         recent_tx_list = all_tx.order_by('-timestamp')[:5]
@@ -176,6 +188,12 @@ class ProsumerViewSet(viewsets.ReadOnlyModelViewSet):
             'total_earnings_tokens': total_earnings,
             'current_earnings_tokens': current_earnings,
             'prev_earnings_tokens': prev_earnings,
+            'total_earnings_wei': total_earnings_wei,
+            'current_earnings_wei': current_earnings_wei,
+            'prev_earnings_wei': prev_earnings_wei,
+            'total_earnings_inr': total_earnings_inr,
+            'current_earnings_inr': current_earnings_inr,
+            'prev_earnings_inr': prev_earnings_inr,
             # Period energy traded
             'current_sold_kwh': current_sold_kwh,
             'current_bought_kwh': current_bought_kwh,
@@ -189,9 +207,11 @@ class ProsumerViewSet(viewsets.ReadOnlyModelViewSet):
             'con_change_pct': con_change,
             'co2_change_pct': co2_change,
             'earnings_change_pct': earnings_change,
+            'earnings_change_wei_pct': earnings_change_wei,
             # Config constants used in calculations
             'co2_per_kwh': co2_per_kwh,
             'tokens_per_kwh': tokens_per_kwh,
+            'inr_per_token': inr_per_token,
             # Counts
             'active_listings': prosumer.listings.filter(is_active=True).count(),
             'total_transactions': all_tx.count(),
@@ -862,7 +882,14 @@ class TradeInvoiceView(APIView):
             },
             'payment_details': {
                 'tokens_spent': transaction.tokens_spent,
-                'tokens_per_kwh': settings.WALLET_CONFIG.get('TOKENS_PER_KWH', 10.0),
+                'tokens_per_kwh_base': settings.WALLET_CONFIG.get('TOKENS_PER_KWH', 10.0),
+                'pricing_model': 'DOMESTIC_SLABS',
+                'slab_breakdown': {
+                    '0-50_units': '₹3.35',
+                    '51-100_units': '₹4.25',
+                    '101-150_units': '₹5.35',
+                    'Above_150_units': '₹7.20',
+                }
             },
             'environmental_impact': {
                 'co2_saved_kg': transaction.co2_saved,
@@ -949,11 +976,8 @@ class WalletView(APIView):
         try:
             prosumer = Prosumer.objects.get(user=request.user, is_active=True)
             if prosumer.wallet_address:
-                web3_service = get_web3_service()
-                balance_wei = web3_service.get_wallet_balance(prosumer.wallet_address)
-                # Convert wei to token balance (1 Token = 1 MATIC/ETH)
-                wallet.token_balance = float(balance_wei) / 1e18
-                wallet.save(update_fields=['token_balance', 'updated_at'])
+                # token_balance is managed off-chain via trades (sync_transaction_from_blockchain) and top-ups.
+                pass
         except Prosumer.DoesNotExist:
             pass
             

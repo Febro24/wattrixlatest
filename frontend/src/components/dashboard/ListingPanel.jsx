@@ -17,10 +17,10 @@ function ListingItem({ listing, currentBuyerId }) {
           <div className="flex-1">
             <div className="flex items-center space-x-3 mb-2">
               <div className="w-8 h-8 rounded-lg bg-indigo-500/20 flex items-center justify-center border border-indigo-500/30 text-indigo-400 font-bold text-xs ring-2 ring-indigo-500/10">
-                H{listing.prosumer_id}
+                {listing.username ? listing.username.charAt(0).toUpperCase() : 'U'}
               </div>
               <h4 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-tight">
-                House {listing.prosumer_id}
+                {listing.username || `User ${listing.prosumer_id}`}
               </h4>
               {listing.is_active && (
                 <span className="px-2 py-0.5 text-[10px] bg-emerald-500/10 text-emerald-400 font-bold rounded-full border border-emerald-500/20 uppercase tracking-widest">

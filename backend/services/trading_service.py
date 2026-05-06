@@ -121,6 +121,16 @@ class TradingService:
             if not buyer.wallet_address:
                 return None, "Buyer does not have an associated blockchain wallet address"
 
+            # Check off-chain token balance
+            from backend.utils.trade_utils import calculate_tokens_for_energy
+            from backend.apps.energy_trading.models import Wallet
+            
+            estimated_tokens = calculate_tokens_for_energy(float(required_units))
+            buyer_wallet, _ = Wallet.objects.get_or_create(user=buyer.user)
+            
+            if buyer_wallet.token_balance < float(estimated_tokens):
+                return None, f"Insufficient WTX tokens. Required: {estimated_tokens}, Available: {buyer_wallet.token_balance}"
+
             # Find eligible sellers (from mirrored DB listings)
             eligible_sellers = TradingService.find_eligible_sellers(
                 required_units=required_units,

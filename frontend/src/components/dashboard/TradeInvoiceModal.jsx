@@ -79,15 +79,15 @@ function TradeInvoiceModal({ tradeId, isOpen, onClose }) {
                     </span>
                   </div>
                   <div className="flex justify-between items-center">
-                    <span className="text-xs font-bold text-slate-500 uppercase tracking-tight">Price per kWh</span>
+                    <span className="text-xs font-bold text-slate-500 uppercase tracking-tight">Price per kWh (On-Chain)</span>
                     <span className="text-sm font-black text-slate-600 dark:text-slate-300">
-                      {parseFloat(invoice.energy_details.price_per_kwh_wei).toLocaleString()} <span className="text-[10px] opacity-60">wei</span>
+                      {(invoice.energy_details.price_per_kwh_wei / 1e18).toFixed(6)} <span className="text-[10px] opacity-60">ETH</span>
                     </span>
                   </div>
                   <div className="flex justify-between items-center border-t border-black/5 dark:border-white/5 pt-3">
-                    <span className="text-xs font-black text-slate-900 dark:text-white uppercase tracking-widest">Total Price</span>
+                    <span className="text-xs font-black text-slate-900 dark:text-white uppercase tracking-widest">Total Price (Slab Based)</span>
                     <span className="text-lg font-black text-primary-500">
-                      {parseFloat(invoice.energy_details.total_price_wei).toLocaleString()} <span className="text-xs opacity-60">wei</span>
+                      ₹{parseFloat(invoice.payment_details.tokens_spent).toFixed(2)} <span className="text-xs opacity-60 font-medium">INR</span>
                     </span>
                   </div>
                 </div>
@@ -98,9 +98,9 @@ function TradeInvoiceModal({ tradeId, isOpen, onClose }) {
                 <h3 className="text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-4">Network Payment</h3>
                 <div className="space-y-3">
                   <div className="flex justify-between items-center">
-                    <span className="text-xs font-bold text-slate-500 uppercase tracking-tight">Rate</span>
+                    <span className="text-xs font-bold text-slate-500 uppercase tracking-tight">Rate ({invoice.payment_details.pricing_model === 'DOMESTIC_SLABS' ? 'Slab' : 'Fixed'})</span>
                     <span className="text-sm font-black text-slate-900 dark:text-white">
-                      {parseFloat(invoice.payment_details.tokens_per_kwh).toFixed(2)} <span className="text-[10px] opacity-60">TOKENS/kWh</span>
+                      {parseFloat(invoice.payment_details.tokens_per_kwh_base || invoice.payment_details.tokens_per_kwh || 0).toFixed(2)} <span className="text-[10px] opacity-60">TOKENS/kWh</span>
                     </span>
                   </div>
                   <div className="flex justify-between items-center border-t border-black/5 dark:border-white/5 pt-3">

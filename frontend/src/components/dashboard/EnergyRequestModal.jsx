@@ -118,6 +118,28 @@ function EnergyRequestModal({ isOpen, onClose, buyerId, suggestedAmount, maxPric
             </p>
           </div>
 
+          {requiredUnits && (
+            <div className="mb-6 p-4 bg-primary-500/10 border border-primary-500/20 rounded-xl">
+              <div className="flex justify-between items-center mb-1">
+                <span className="text-[10px] font-black text-primary-500 uppercase tracking-widest">Estimated Cost</span>
+                <span className="text-lg font-black text-primary-600 dark:text-primary-400">
+                  {(() => {
+                    const u = parseFloat(requiredUnits);
+                    let total = 0;
+                    if (u <= 50) total = u * 3.35;
+                    else if (u <= 100) total = (50 * 3.35) + ((u - 50) * 4.25);
+                    else if (u <= 150) total = (50 * 3.35) + (50 * 4.25) + ((u - 100) * 5.35);
+                    else total = (50 * 3.35) + (50 * 4.25) + (50 * 5.35) + ((u - 150) * 7.20);
+                    return total.toFixed(2);
+                  })()} ●
+                </span>
+              </div>
+              <p className="text-[9px] text-slate-500 font-bold uppercase tracking-tighter">
+                Calculated via Domestic Slabs (Progressive)
+              </p>
+            </div>
+          )}
+
           {error && (
             <div className="mb-6 bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 px-4 py-3 rounded-xl text-[10px] font-black uppercase tracking-tight">
               {error}

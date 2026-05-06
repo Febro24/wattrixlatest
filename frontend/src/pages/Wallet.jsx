@@ -184,12 +184,12 @@ function Wallet() {
                           </span>
                         </td>
                         <td className={`px-8 py-6 whitespace-nowrap text-sm font-black tracking-tight ${typeColor}`}>
-                          {sign} {parseFloat(tx.amount).toFixed(2)} WTX
+                          {sign} {Math.abs(parseFloat(tx.amount)).toFixed(2)} WTX
                         </td>
                         <td className="px-8 py-6 whitespace-nowrap text-xs text-slate-500 font-medium">
                           {hasTrade ? (
                             <span className="text-indigo-400 font-bold group-hover:underline flex items-center">
-                              HASH: TRADE-{tx.linked_trade_id}
+                              HASH: {tx.linked_trade_id.startsWith('TRADE-') ? tx.linked_trade_id : `TRADE-${tx.linked_trade_id}`}
                               <span className="ml-2 opacity-0 group-hover:opacity-100 transition-opacity">↗️</span>
                             </span>
                           ) : (
