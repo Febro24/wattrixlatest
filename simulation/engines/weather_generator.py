@@ -23,9 +23,9 @@ class WeatherGenerator:
     
     def __init__(
         self,
-        location_latitude: float = 40.0,  # Default: Mid-latitude
-        base_temperature: float = 15.0,  # Annual average temperature
-        temperature_amplitude: float = 10.0,  # Seasonal variation
+        location_latitude: float = 9.5916,  # Default: Kottayam, Kerala
+        base_temperature: float = 27.0,  # Annual average temperature
+        temperature_amplitude: float = 4.0,  # Seasonal variation
         cloud_probability: float = 0.3  # Probability of cloudy conditions
     ):
         """

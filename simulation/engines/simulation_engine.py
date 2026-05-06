@@ -51,8 +51,8 @@ class SimulationEngine:
         self.houses = houses
         self.weather_generator = weather_generator or WeatherGenerator()
         self.timestep_hours = timestep_hours
-        self.default_latitude = default_latitude if default_latitude is not None else 40.0
-        self.default_longitude = default_longitude if default_longitude is not None else -3.7
+        self.default_latitude = default_latitude if default_latitude is not None else 9.5916
+        self.default_longitude = default_longitude if default_longitude is not None else 76.5222
         
         # Set default dates if not provided
         if start_date is None:

@@ -42,9 +42,9 @@ def _build_engine(prosumer_list: List[Dict]) -> Any:
     start = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
     end = start + timedelta(days=30)
     weather = WeatherGenerator(
-        location_latitude=40.0,
-        base_temperature=15.0,
-        temperature_amplitude=10.0,
+        location_latitude=9.5916,
+        base_temperature=27.0,
+        temperature_amplitude=4.0,
         cloud_probability=0.3,
     )
     engine = SimulationEngine(
@@ -53,8 +53,8 @@ def _build_engine(prosumer_list: List[Dict]) -> Any:
         start_date=start,
         end_date=end,
         timestep_hours=1,
-        default_latitude=40.0,
-        default_longitude=-3.7,
+        default_latitude=9.5916,
+        default_longitude=76.5222,
     )
     return engine
 

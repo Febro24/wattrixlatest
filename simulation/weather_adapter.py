@@ -296,8 +296,8 @@ def clear_weather_cache() -> None:
 # -----------------------------------------------------------------------------
 # USE_REAL_WEATHER=true
 # USE_REAL_WEATHER=false
-# WATTRIX_DEFAULT_LATITUDE=40.0
-# WATTRIX_DEFAULT_LONGITUDE=-3.7
+# WATTRIX_DEFAULT_LATITUDE=9.5916
+# WATTRIX_DEFAULT_LONGITUDE=76.5222
 #
-# Or when calling run_simulation.py: --lat 40.0 --lon -3.7
+# Or when calling run_simulation.py: --lat 9.5916 --lon 76.5222
 # And: set USE_REAL_WEATHER=true (Windows) / export USE_REAL_WEATHER=true (Unix)

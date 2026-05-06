@@ -88,13 +88,13 @@ def main():
         '--lat',
         type=float,
         default=None,
-        help='Default latitude for weather (default: from WATTRIX_DEFAULT_LATITUDE or 40.0)'
+        help='Default latitude for weather (default: from WATTRIX_DEFAULT_LATITUDE or 9.5916)'
     )
     parser.add_argument(
         '--lon',
         type=float,
         default=None,
-        help='Default longitude for weather (default: from WATTRIX_DEFAULT_LONGITUDE or -3.7)'
+        help='Default longitude for weather (default: from WATTRIX_DEFAULT_LONGITUDE or 76.5222)'
     )
     
     args = parser.parse_args()
@@ -137,9 +137,9 @@ def main():
     # Create weather generator
     logger.info("Initializing weather generator...")
     weather_generator = WeatherGenerator(
-        location_latitude=40.0,
-        base_temperature=15.0,
-        temperature_amplitude=10.0,
+        location_latitude=9.5916,
+        base_temperature=27.0,
+        temperature_amplitude=4.0,
         cloud_probability=0.3
     )
     
@@ -159,7 +159,7 @@ def main():
         except ValueError:
             pass
     if default_lat is None:
-        default_lat = 40.0
+        default_lat = 9.5916
     default_lon = args.lon
     if default_lon is None and os.environ.get('WATTRIX_DEFAULT_LONGITUDE'):
         try:
@@ -167,7 +167,7 @@ def main():
         except ValueError:
             pass
     if default_lon is None:
-        default_lon = -3.7
+        default_lon = 76.5222
 
     use_real = os.environ.get('USE_REAL_WEATHER', 'false').strip().lower() in ('true', '1', 'yes')
     logger.info(f"Weather mode: {'real (NASA POWER + Open-Meteo)' if use_real else 'synthetic'}")
