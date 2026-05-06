@@ -1,0 +1,1 @@
+["hour_sin", "hour_cos", "day_sin", "day_cos", "month_sin", "month_cos", "temperature", "solar_radiation", "energy_gen_rolling_24h", "energy_cons_rolling_24h", "energy_gen_lag_1", "energy_gen_lag_24", "energy_cons_lag_1", "energy_cons_lag_24"]

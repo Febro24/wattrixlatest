@@ -38,7 +38,7 @@ logger = logging.getLogger(__name__)
 
 def load_training_data(data_path: str) -> pd.DataFrame:
     """
-    Load training data from CSV file.
+    Load training data from CSV or JSON file.
     
     Expected columns:
     - timestamp: DateTime column
@@ -47,13 +47,27 @@ def load_training_data(data_path: str) -> pd.DataFrame:
     - Optional weather data: temperature, humidity, solar_radiation, etc.
     
     Args:
-        data_path: Path to CSV file
+        data_path: Path to CSV or JSON file
         
     Returns:
         DataFrame with training data
     """
     logger.info(f"Loading data from {data_path}")
-    df = pd.read_csv(data_path)
+    
+    if not os.path.exists(data_path):
+        raise FileNotFoundError(f"Data file not found: {data_path}")
+
+    if data_path.endswith('.json'):
+        with open(data_path, 'r') as f:
+            data = json.load(f)
+        
+        # Check if it's the backend-formatted simulation output
+        if isinstance(data, dict) and 'energy_data' in data:
+            df = pd.DataFrame(data['energy_data'])
+        else:
+            df = pd.DataFrame(data)
+    else:
+        df = pd.read_csv(data_path)
     
     # Ensure timestamp is datetime
     df['timestamp'] = pd.to_datetime(df['timestamp'])
@@ -307,7 +321,7 @@ def evaluate_model(model, X_test: np.ndarray, y_test: np.ndarray, model_type: st
 def main():
     """Main training function."""
     parser = argparse.ArgumentParser(description='Train energy forecasting model')
-    parser.add_argument('--data', type=str, required=True, help='Path to training data CSV')
+    parser.add_argument('--data', type=str, required=True, help='Path to training data (CSV or JSON)')
     parser.add_argument('--model-type', type=str, default='lstm', choices=['lstm', 'regression'],
                        help='Model type: lstm or regression')
     parser.add_argument('--output-dir', type=str, default='./models',

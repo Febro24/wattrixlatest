@@ -257,7 +257,7 @@ def main():
     parser.add_argument('--model-dir', type=str, required=True,
                        help='Directory containing trained model')
     parser.add_argument('--data', type=str, required=True,
-                       help='Path to input data CSV file')
+                       help='Path to input data (CSV or JSON)')
     parser.add_argument('--output', type=str, default='predictions.csv',
                        help='Path to save predictions')
     parser.add_argument('--forecast-hours', type=int, default=24,
@@ -267,7 +267,20 @@ def main():
     
     # Load data
     logger.info(f"Loading data from {args.data}")
-    df = pd.read_csv(args.data)
+    if not os.path.exists(args.data):
+        logger.error(f"Data file not found: {args.data}")
+        return
+
+    if args.data.endswith('.json'):
+        with open(args.data, 'r') as f:
+            data = json.load(f)
+        if isinstance(data, dict) and 'energy_data' in data:
+            df = pd.DataFrame(data['energy_data'])
+        else:
+            df = pd.DataFrame(data)
+    else:
+        df = pd.read_csv(args.data)
+        
     df['timestamp'] = pd.to_datetime(df['timestamp'])
     
     # Initialize forecaster
